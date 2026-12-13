@@ -229,7 +229,6 @@ const PALABRAS_VACIAS = new Set([
  * verifica cada uno por la API pública. No hay sincronización automática: hay
  * que actualizar ambas al agregar o quitar un alias.
  */
-// Si agregás un alias, sumalo a la tabla de tools.test.ts.
 const ALIAS_PLATAFORMA: Record<string, string[]> = {
   "dynamics 365": ["dynamics"],
   "google cloud": ["gcp"],
@@ -332,10 +331,11 @@ const SENALES_BUSQUEDA: RegExp[] = [/^busc\w*$/, /^busq\w*$/, /^search\w*$/];
  *   (`SENALES_CONTRATACION_AMBIGUAS`): "Quiero actualizar mi perfil de usuario"
  *   no pide personal; "Busco perfiles de ingenieros" habilita por `ingenieros`.
  * - `staff` y `personal`: son colectivos y sueltos no dicen que se busquen
- *   personas; viven en `COLECTIVOS_PERSONAS` y piden un verbo explícito.
+ *   personas; viven en `COLECTIVOS_CON_VERBO` y piden el verbo en el token
+ *   inmediatamente anterior.
  * - `equipo`/`team`: un equipo existente es el destinatario del pedido
  *   ("incorporar IA a mi equipo de ventas"), no personal a contratar; viven en
- *   `GRUPOS_PERSONAS` y solo habilitan con verbo de contratación.
+ *   `GRUPOS_PERSONAS` y solo habilitan con verbo de contratación cercano.
  */
 const SUJETOS_PERSONAS = [
   "desarrollador",
@@ -360,47 +360,85 @@ const SUJETOS_PERSONAS = [
 ];
 
 /**
- * Nivel 2a — colectivos de personas. Sueltos no alcanzan ("datos personales",
- * "personal" dentro de otro sintagma), así que habilitan solo junto a un verbo
- * explícito de sumar, contratar o buscar (`VERBOS_SUMAR_PERSONAS`).
+ * Nivel 2a — verbos que convierten `staff` en un pedido de personas. Solo
+ * cuentan en el token inmediatamente anterior al colectivo, nunca en cualquier
+ * posición del texto: "Quiero sumar IA a mi staff de soporte" no pide personas.
  *
- * Match EXACTO de la palabra, sin plural en `-es` ni simple: `personal` + `es`
- * da `personales`, el adjetivo de "datos personales", que no es el colectivo de
- * gente.
+ * `necesit*`, `need` y `requer*`/`require*` están porque así se enuncia un
+ * pedido real de personal ("Necesito staff para el proyecto"), aunque no sean
+ * verbos de contratación.
+ *
+ * Las formas de `contrat*` se acotan a mano: `contrato` y `contratos` son
+ * sustantivos ("el contrato de mi personal"), no contrataciones.
  */
-const COLECTIVOS_PERSONAS = ["staff", "personal"];
-
-/**
- * Nivel 2b — grupos. Un equipo puede ser el destinatario del pedido, así que
- * habilitan solo con verbo de contratación (`VERBOS_CONTRATAR_GRUPO`): nunca
- * con `incorporar`, `sumar`, `add` ni `onboarding` ("Quiero incorporar IA a mi
- * equipo de ventas", "I want to add AI to my sales team", "onboarding de una
- * herramienta para mi equipo"). Aceptan singular o plural simple.
- */
-const GRUPOS_PERSONAS = ["equipo", "team"];
-
-/**
- * Verbos explícitos que convierten un colectivo (`staff`, `personal`) en un
- * pedido de personas. Se enumeran las formas en vez de usar `contrat*` suelto:
- * `contratos` y `contracts` son sustantivos, no contrataciones.
- */
-const VERBOS_SUMAR_PERSONAS: RegExp[] = [
-  /^contrat(?!os$|s$)\w*$/, // contratar, contrata, contratamos, contratación
+const VERBOS_STAFF: RegExp[] = [
+  /^contrat(?!o$|os$)\w*$/, // contratar, contratamos, contratación; no contrato/contratos
   /^hir\w*$/, // hire, hires, hired, hiring
   /^suma\w*$/, // sumar, suma, sumamos, sumando
   /^add(?:s|ed|ing)?$/, // add, adds, added, adding
   /^busc\w*$/, // buscar, busco, buscamos
   /^busq\w*$/, // búsqueda, búsquedas
   /^search\w*$/, // search, searching, searched
+  /^necesit\w*$/, // necesito, necesitamos, necesidad
+  /^need(?:s|ed)?$/, // need, needs, needed
+  /^requer\w*$/, // requerimos, requerir, requerimiento
+  /^require(?:s|d)?$/, // require, requires, required
 ];
 
 /**
- * Verbos que habilitan un grupo (`equipo`/`team`): solo contratar. Sumar,
- * incorporar o agregar algo a un equipo existente no pide personas.
+ * Nivel 2a — verbos que convierten `personal` en un pedido de personas, también
+ * solo en el token inmediatamente anterior. La lista es más corta a propósito:
+ * `personal` es homógrafo del adjetivo ("hosting personal", "personal
+ * trainer", "personal data"), así que `add`, `busc*`, `search*` y `necesit*` no
+ * habilitan nada ("Add a personal note to each invoice", "We are searching for
+ * a personal trainer"); solo lo hacen sumar o contratar gente.
+ *
+ * Límite conocido y aceptado: sin verbo pegado, "Necesito personal capacitado
+ * en IA" queda sin talent.
+ */
+const VERBOS_PERSONAL: RegExp[] = [
+  /^contrat(?!o$|os$)\w*$/, // contratar, contratamos; no contrato/contratos
+  /^hir\w*$/, // hire, hires, hired, hiring
+  /^suma\w*$/, // sumar, suma, sumamos, sumando
+];
+
+/**
+ * Nivel 2a — colectivos de personas y los verbos que los habilitan. Sueltos no
+ * alcanzan ("datos personales") y tampoco alcanzan con el verbo en cualquier
+ * lugar del texto: la regla es de adyacencia sobre la secuencia normalizada de
+ * la descripción, la misma que usan las frases de `SENALES_TALENT_FRASES` (ver
+ * `objetivosConVerbo`).
+ *
+ * Match EXACTO de la palabra, sin plural: `personal` + `es` da `personales`, el
+ * adjetivo de "datos personales", que no es el colectivo de gente.
+ */
+const COLECTIVOS_CON_VERBO = [
+  { colectivo: "staff", verbos: VERBOS_STAFF },
+  { colectivo: "personal", verbos: VERBOS_PERSONAL },
+];
+
+/**
+ * Nivel 2b — grupos. Un equipo puede ser el destinatario del pedido, así que
+ * habilitan solo con verbo de contratación (`VERBOS_CONTRATAR_GRUPO`) a lo sumo
+ * tres tokens antes: nunca con `incorporar`, `sumar`, `add` ni `onboarding`
+ * ("Quiero incorporar IA a mi equipo de ventas", "I want to add AI to my sales
+ * team", "onboarding de una herramienta para mi equipo"). Aceptan singular o
+ * plural simple.
+ */
+const GRUPOS_PERSONAS = ["equipo", "team"];
+
+/**
+ * Verbos que habilitan un grupo (`equipo`/`team`) dentro de una ventana de tres
+ * tokens: "hire a dedicated development team" cuenta, un verbo a media frase
+ * del grupo no. Sumar, incorporar o agregar algo a un equipo existente no pide
+ * personas.
+ *
+ * `contrato` y `contratos` son sustantivos: "Necesito el contrato para mi
+ * equipo de ventas" no contrata a nadie.
  */
 const VERBOS_CONTRATAR_GRUPO: RegExp[] = [
-  /^contrat(?!os$|s$)\w*$/,
-  /^hir\w*$/,
+  /^contrat(?!o$|os$)\w*$/, // contratar, contratamos, contratación; no contrato/contratos
+  /^hir\w*$/, // hire, hires, hired, hiring
 ];
 
 /** Señales que además habilitan el servicio de onboarding. */
@@ -435,16 +473,39 @@ function esSujetoPersona(token: string): boolean {
   );
 }
 
-/** Colectivo de personas: solo la palabra exacta, sin plural. */
-function esColectivoPersona(token: string): boolean {
-  return COLECTIVOS_PERSONAS.includes(token);
-}
-
 /** Grupo de personas: singular o plural simple (`equipo`/`equipos`). */
 function esGrupoPersona(token: string): boolean {
   return GRUPOS_PERSONAS.some(
     (grupo) => token === grupo || token === `${grupo}s`,
   );
+}
+
+/**
+ * Colectivo o grupo que cumple la regla de vecindad, junto con el verbo que lo
+ * habilita. Se exige el orden: el verbo tiene que aparecer dentro de `ventana`
+ * tokens hacia atrás del objetivo, nunca en cualquier posición del texto.
+ */
+function objetivosConVerbo(
+  tokens: string[],
+  esObjetivo: (token: string) => boolean,
+  verbos: RegExp[],
+  ventana: number,
+): string[] {
+  const coincidencias: string[] = [];
+
+  tokens.forEach((token, indice) => {
+    if (!esObjetivo(token)) return;
+
+    const desde = Math.max(0, indice - ventana);
+    for (let anterior = indice - 1; anterior >= desde; anterior -= 1) {
+      if (verbos.some((patron) => patron.test(tokens[anterior]))) {
+        coincidencias.push(token, tokens[anterior]);
+        return;
+      }
+    }
+  });
+
+  return coincidencias;
 }
 
 function detectarSenalesTalent(descripcion: string): SenalesTalent {
@@ -470,23 +531,25 @@ function detectarSenalesTalent(descripcion: string): SenalesTalent {
         ]
       : [];
 
-  // Colectivos y grupos no alcanzan sueltos: solo cuentan cuando el texto
-  // trae además el verbo explícito que los convierte en pedido de personas.
-  const verbosSuma = palabrasQueCoinciden(tokens, VERBOS_SUMAR_PERSONAS);
-  const colectivosPresentes = [
-    ...new Set(tokens.filter(esColectivoPersona)),
-  ];
-  const colectivos =
-    colectivosPresentes.length > 0 && verbosSuma.length > 0
-      ? [...colectivosPresentes, ...verbosSuma]
-      : [];
-
-  const verbosGrupo = palabrasQueCoinciden(tokens, VERBOS_CONTRATAR_GRUPO);
-  const gruposPresentes = [...new Set(tokens.filter(esGrupoPersona))];
-  const grupos =
-    gruposPresentes.length > 0 && verbosGrupo.length > 0
-      ? [...gruposPresentes, ...verbosGrupo]
-      : [];
+  // Colectivos y grupos no alcanzan sueltos ni con el verbo en cualquier
+  // posición del texto: el verbo tiene que estar en su vecindad inmediata. Por
+  // eso esta comparación usa una secuencia que conserva esos verbos aunque
+  // `PALABRAS_VACIAS` los descarte ("Necesito staff para el proyecto").
+  const tokensVecindad = terminosConVerbos(descripcion);
+  const colectivos = COLECTIVOS_CON_VERBO.flatMap(({ colectivo, verbos }) =>
+    objetivosConVerbo(
+      tokensVecindad,
+      (token) => token === colectivo,
+      verbos,
+      1,
+    ),
+  );
+  const grupos = objetivosConVerbo(
+    tokensVecindad,
+    esGrupoPersona,
+    VERBOS_CONTRATAR_GRUPO,
+    3,
+  );
 
   const senales = [
     ...new Set([...directas, ...contextuales, ...colectivos, ...grupos]),
@@ -519,6 +582,27 @@ function palabras(value: string): string[] {
 function terminos(value: string): string[] {
   return palabras(value).filter(
     (palabra) => palabra.length >= 2 && !PALABRAS_VACIAS.has(palabra),
+  );
+}
+
+/**
+ * Tokens para las reglas de vecindad: como `terminos`, pero conserva los verbos
+ * de colectivos y grupos que `PALABRAS_VACIAS` descarta (`necesito`, `need`).
+ * Sin ellos, "Necesito staff para el proyecto" perdería el único verbo que
+ * acompaña al colectivo. El resto de las señales sigue mirando `terminos`.
+ */
+function terminosConVerbos(value: string): string[] {
+  const verbosDePersonas = [
+    ...VERBOS_STAFF,
+    ...VERBOS_PERSONAL,
+    ...VERBOS_CONTRATAR_GRUPO,
+  ];
+
+  return palabras(value).filter(
+    (palabra) =>
+      palabra.length >= 2 &&
+      (!PALABRAS_VACIAS.has(palabra) ||
+        verbosDePersonas.some((patron) => patron.test(palabra))),
   );
 }
 

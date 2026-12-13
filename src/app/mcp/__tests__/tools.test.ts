@@ -196,8 +196,9 @@ describe("aliases de plataforma", () => {
    * locale `en`, donde los mensajes traducen ese nombre.
    *
    * La tabla se mantiene a mano junto a `ALIAS_PLATAFORMA` en `tools.ts`: si
-   * agregás un alias en el mapa, sumalo acá. La aserción de cantidad evita
-   * que la tabla quede corta en silencio.
+   * agregás un alias en el mapa, sumalo acá. El mapa es privado a propósito y
+   * no se vuelve a exportar, así que ningún test puede notar que el mapa creció:
+   * este comentario es el único aviso.
    */
   const ALIASES: Array<[alias: string, publicado: string]> = [
     ["dynamics", "Dynamics 365"],
@@ -207,11 +208,6 @@ describe("aliases de plataforma", () => {
     ["api propia", "APIs propias"],
     ["own api", "Own APIs"],
   ];
-
-  it("la tabla cubre los seis alias del mapa privado, sin repetidos", () => {
-    expect(ALIASES).toHaveLength(6);
-    expect(new Set(ALIASES.map(([alias]) => alias)).size).toBe(6);
-  });
 
   it("cada nombre publicado de la tabla existe en integrations.platforms de es o de en", () => {
     const publicadas = new Set(
@@ -664,6 +660,22 @@ describe("estimar_alcance · línea talent: personas, no equipos ni servicios", 
       locale: "en" as const,
       descripcion: "Searching for staff for the project",
     },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito staff para el proyecto",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need staff for the project",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Contratar un equipo de marketing",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero contratar personal",
+    },
   ])(
     "sí ofrece technical-recruitment cuando se buscan personas ($descripcion)",
     ({ locale, descripcion }) => {
@@ -677,15 +689,13 @@ describe("estimar_alcance · línea talent: personas, no equipos ni servicios", 
   );
 
   it.each([
-    { locale: "es" as const, descripcion: "Necesito staff para el proyecto" },
-    { locale: "en" as const, descripcion: "We need staff for the project" },
     {
       locale: "es" as const,
       descripcion: "Necesito un equipo de desarrollo",
     },
     { locale: "en" as const, descripcion: "We need a development team" },
   ])(
-    "no habilita talent con un colectivo o grupo sin verbo explícito ($descripcion)",
+    "un colectivo o grupo sin verbo adyacente de sumar/contratar/buscar no alcanza ($descripcion)",
     ({ locale, descripcion }) => {
       const talent = estimarAlcance({
         descripcion,
@@ -695,6 +705,87 @@ describe("estimar_alcance · línea talent: personas, no equipos ni servicios", 
       expect(talent).toHaveLength(0);
     },
   );
+
+  // La regla es de adyacencia, no de co-ocurrencia: el verbo de sumar o
+  // contratar tiene que estar pegado al colectivo o al grupo. Un verbo en otra
+  // posición del texto no convierte el destinatario en personal a contratar.
+  it.each([
+    {
+      locale: "es" as const,
+      descripcion: "Quiero sumar IA a mi staff de soporte",
+    },
+    { locale: "en" as const, descripcion: "I want to add AI to my staff" },
+    {
+      locale: "en" as const,
+      descripcion: "We plan to add automation for our staff",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Busco un hosting personal para mi marca",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Busco un plan personal para mi empresa",
+    },
+    { locale: "es" as const, descripcion: "Estoy buscando un blog personal" },
+    {
+      locale: "en" as const,
+      descripcion: "I want to add personal data encryption to the app",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "Add a personal note to each invoice",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We are searching for a personal trainer",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito el contrato para mi equipo de ventas",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito un contrato para mi personal",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito revisar el contrato de mi personal",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero incorporar IA a mi equipo de ventas",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "I want to add AI to my sales team",
+    },
+    { locale: "es" as const, descripcion: "datos personales" },
+    { locale: "en" as const, descripcion: "data augmentation" },
+  ])(
+    "no habilita talent cuando el colectivo o el grupo no tiene el verbo adyacente ($descripcion)",
+    ({ locale, descripcion }) => {
+      const talent = estimarAlcance({
+        descripcion,
+        locale,
+      }).servicios_relevantes.filter((servicio) => servicio.linea === "talent");
+
+      expect(talent).toHaveLength(0);
+    },
+  );
+
+  // Límite conocido y aceptado: `personal` es también adjetivo ("personal
+  // capacitado", "hosting personal"), así que sin un verbo de suma o
+  // contratación pegado no habilita talent. Se fija para que un cambio futuro
+  // no lo introduzca sin decisión de producto.
+  it("deja `Necesito personal capacitado en IA` sin talent, a propósito", () => {
+    const talent = estimarAlcance({
+      descripcion: "Necesito personal capacitado en IA",
+      locale: "es",
+    }).servicios_relevantes.filter((servicio) => servicio.linea === "talent");
+
+    expect(talent).toHaveLength(0);
+  });
 });
 
 describe("validación de entrada", () => {
