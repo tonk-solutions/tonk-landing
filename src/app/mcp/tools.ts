@@ -12,10 +12,11 @@
  */
 
 import { CASE_STUDIES } from "../cases/catalog";
-import { CONTACT_EMAIL, SITE_URL, WHATSAPP_URL } from "../constants";
+import { CONTACT_EMAIL, WHATSAPP_URL } from "../constants";
 import {
   SERVICES_CATALOG,
   pickServiceContent,
+  serviceUrl,
   type ServiceBranch,
   type ServiceContent,
 } from "../services/catalog";
@@ -63,6 +64,12 @@ export interface PlataformasSoportadasResultado {
   locale: McpLocale;
   plataformas: string[];
   consulta: ConsultaPlataforma | null;
+  /**
+   * Nombres consultados que no se reconocen en la lista publicada. El campo
+   * solo aparece cuando hay alguno: en consultas reconocidas o sin consulta no
+   * existe, para que un cliente no lea una lista vacía como dato publicado.
+   */
+  no_verificadas?: string[];
   contacto: ContactoResultado;
 }
 
@@ -215,11 +222,12 @@ const PALABRAS_VACIAS = new Set([
  * la misma plataforma. Se usan solo para responder consultas y detectar
  * menciones; nunca agregan plataformas nuevas a la respuesta.
  *
- * La clave es el nombre publicado normalizado. Un test verifica que cada clave
- * exista en `integrations.platforms` de es o de en, para que un cambio de copy
- * no deje el alias desincronizado en silencio.
+ * La clave es el nombre publicado normalizado. Es privado a propósito: el
+ * contrato es la respuesta de `plataformasSoportadas`, y un test cubre los
+ * alias contra la API pública para que un cambio de copy no los deje
+ * desincronizados en silencio.
  */
-export const ALIAS_PLATAFORMA: Record<string, string[]> = {
+const ALIAS_PLATAFORMA: Record<string, string[]> = {
   "dynamics 365": ["dynamics"],
   "google cloud": ["gcp"],
   "mercado pago": ["mercadopago"],
@@ -259,6 +267,27 @@ const SENALES_TALENT_DIRECTAS: RegExp[] = [
 ];
 
 /**
+ * Frases completas que habilitan talent por sí solas.
+ *
+ * `augmentation` suelta no es señal: en la línea de IA, "data augmentation" o
+ * "image augmentation" son pedidos técnicos legítimos. Lo que habla de sumar
+ * personas es la frase ("staff augmentation", "aumento de staff"). El español
+ * no tiene un término único para esa práctica y `aumento` suelto daría falsos
+ * positivos ("aumento de precios"), así que la señal vuelve a ser la secuencia.
+ *
+ * Los tokens llegan normalizados, en minúsculas y sin palabras vacías, por eso
+ * "aumento de staff" se compara como `["aumento", "staff"]`. La frase inglesa
+ * se lista en los dos órdenes posibles ("staff augmentation", "augmentation of
+ * staff") para no depender del orden.
+ */
+const SENALES_TALENT_FRASES: string[][] = [
+  ["staff", "augmentation"],
+  ["augmentation", "staff"],
+  ["aumento", "staff"],
+  ["aumento", "plantilla"],
+];
+
+/**
  * Señales ambiguas: también describen acciones comerciales sobre servicios o
  * cosas ("contratar un servicio", "seleccionar un ERP", "incorporar IA",
  * "onboarding de una herramienta"). Solo cuentan si la descripción además
@@ -288,10 +317,20 @@ const SENALES_BUSQUEDA: RegExp[] = [/^busc\w*$/, /^busq\w*$/, /^search\w*$/];
  * comparan por palabra completa con plural simple o en `-es`
  * (`developer`/`developers`, `perfil`/`perfiles`), no por prefijo suelto:
  * `dev` no debe habilitar `devoluciones` ni `ingenier` a `ingeniería`.
+ *
+ * Fuera de la lista, a propósito:
+ * - `equipo`/`team`: un equipo existente es el destinatario del pedido
+ *   ("incorporar IA a mi equipo de ventas"), no personal a contratar.
+ * - `personal`: además de ser colectivo y ambiguo, su plural en `-es` coincide
+ *   con `personales`, así que "datos personales" contaba como personas.
+ * - `staff`: suelto no dice que se busquen personas; lo que habilita es la
+ *   frase `staff augmentation` o `aumento de staff` (`SENALES_TALENT_FRASES`).
+ * - `profil` era una raíz truncada que solo cubría `profiles`; se reemplaza por
+ *   el sustantivo completo `profile`.
  */
 const SUJETOS_PERSONAS = [
   "perfil",
-  "profil",
+  "profile",
   "desarrollador",
   "desarrolladora",
   "developer",
@@ -305,16 +344,12 @@ const SUJETOS_PERSONAS = [
   "persona",
   "gente",
   "people",
-  "equipo",
-  "team",
-  "staff",
   "empleado",
   "empleada",
   "employee",
   "programador",
   "programadora",
   "programmer",
-  "personal",
 ];
 
 /** Señales que además habilitan el servicio de onboarding. */
@@ -352,7 +387,12 @@ function esSujetoPersona(token: string): boolean {
 function detectarSenalesTalent(descripcion: string): SenalesTalent {
   const tokens = terminos(descripcion);
 
-  const directas = palabrasQueCoinciden(tokens, SENALES_TALENT_DIRECTAS);
+  const directas = [
+    ...palabrasQueCoinciden(tokens, SENALES_TALENT_DIRECTAS),
+    ...SENALES_TALENT_FRASES.flatMap((frase) =>
+      secuenciaContenida(frase, tokens) ? [frase.join(" ")] : [],
+    ),
+  ];
   const ambiguas = palabrasQueCoinciden(tokens, SENALES_CONTRATACION_AMBIGUAS);
   const personas = [...new Set(tokens.filter(esSujetoPersona))];
 
@@ -483,10 +523,6 @@ function contenidoPorRama(locale: McpLocale): Record<ServiceBranch, ServiceConte
   };
 }
 
-function urlServicio(locale: McpLocale, slug: string): string {
-  return `${SITE_URL}/${locale}/services/${slug}`;
-}
-
 /**
  * Devuelve los servicios publicados en el orden del catálogo. El `linea`
  * opcional filtra por rama sin alterar el orden.
@@ -505,7 +541,7 @@ export function listarServicios(
       linea: entrada.branch,
       titulo: contenido.title,
       descripcion: contenido.description,
-      url: urlServicio(locale, entrada.slug),
+      url: serviceUrl(locale, entrada.slug),
     };
   });
 
@@ -527,8 +563,16 @@ export function plataformasSoportadas(
   const consulta = consultaTexto
     ? consultaPlataforma(locale, consultaTexto, plataformas)
     : null;
+  const noVerificadas =
+    consulta && !consulta.listada ? [consulta.plataforma] : [];
 
-  return { locale, plataformas, consulta, contacto: contacto() };
+  return {
+    locale,
+    plataformas,
+    consulta,
+    ...(noVerificadas.length > 0 ? { no_verificadas: noVerificadas } : {}),
+    contacto: contacto(),
+  };
 }
 
 function consultaPlataforma(
@@ -621,7 +665,7 @@ function serviciosRelevantes(
         linea: catalogo.branch,
         titulo: contenido.title,
         descripcion: contenido.description,
-        url: urlServicio(locale, catalogo.slug),
+        url: serviceUrl(locale, catalogo.slug),
         coincidencias,
       } satisfies ServicioRelevante,
     };

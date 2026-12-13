@@ -9,7 +9,7 @@ import EnterpriseIntegrationsLanding from "./EnterpriseIntegrationsLanding";
 import DigitalProductLanding from "./DigitalProductLanding";
 import { Link as LocaleLink, routing } from "@/i18n/routing";
 import { resolveRequestLocale } from "@/i18n/requestLocale";
-import { SITE_NAME, SITE_URL, WHATSAPP_URL } from "@/app/constants";
+import { SITE_NAME, WHATSAPP_URL } from "@/app/constants";
 import { buildServicePageGraph } from "@/app/seo/structuredData";
 import { StructuredData } from "@/app/seo/StructuredData";
 import { buildLanguageAlternates } from "@/app/seo/alternates";
@@ -18,6 +18,7 @@ import {
   getServiceEntry,
   getServiceSlugs,
   pickServiceContent,
+  serviceUrl,
   type ServiceContent,
 } from "@/app/services/catalog";
 
@@ -103,7 +104,7 @@ export async function generateMetadata({
   }
 
   const { content } = resolved;
-  const canonical = `${SITE_URL}/${locale}/services/${slug}`;
+  const canonical = serviceUrl(locale, slug);
   const { title, description } = await resolveServiceSeo(locale, slug, content);
 
   return {

@@ -10,6 +10,7 @@
  */
 
 import type { Config } from "@netlify/functions";
+import { MCP_PATH } from "../../src/app/constants";
 import { fetchMcp } from "../../src/app/mcp/server";
 
 async function mcpFunction(request: Request): Promise<Response> {
@@ -18,4 +19,4 @@ async function mcpFunction(request: Request): Promise<Response> {
 
 export default mcpFunction;
 
-export const config: Config = { path: "/mcp" };
+export const config: Config = { path: MCP_PATH };

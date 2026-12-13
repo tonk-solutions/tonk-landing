@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { MCP_URL } from "../src/app/constants";
 
 /**
  * Superficies SEO/LLMO servidas (spec S7 de `odd/tasks/seo-llmo-landing.md`): se
@@ -141,6 +142,9 @@ test.describe("artefactos para modelos y crawlers", () => {
     expect(body.startsWith("# Tonk Solutions")).toBe(true);
     expect(body).toContain("## Servicios");
     expect(body).toContain(`${SITE_URL}/es/services/enterprise-integrations`);
+    // El endpoint MCP se descubre desde el archivo curado (TL-47).
+    expect(body).toContain(MCP_URL);
+    expect(body).toContain("Streamable HTTP");
   });
 
   test("llms-full.txt se sirve como texto plano con el contenido completo", async ({
@@ -154,6 +158,7 @@ test.describe("artefactos para modelos y crawlers", () => {
     const body = await response.text();
     expect(body).toContain("## Equipo");
     expect(body).toContain("## Contacto");
+    expect(body).toContain(MCP_URL);
   });
 
   test("robots.txt declara a los crawlers de IA sin bloquear rutas", async ({ request }) => {

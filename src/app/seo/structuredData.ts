@@ -2,6 +2,7 @@ import { CONTACT_EMAIL, CONTACT_PHONE, SITE_NAME, SITE_URL } from "../constants"
 import {
   SERVICES_CATALOG,
   pickServiceContent,
+  serviceUrl,
   type ServiceBranch,
   type ServiceContent,
 } from "../services/catalog";
@@ -184,7 +185,7 @@ export function buildStructuredDataGraph(input: StructuredDataInput) {
         description: content.description,
         provider: { "@id": ORGANIZATION_ID },
         areaServed: "Latin America",
-        url: servicePageUrl(input.locale, entry.slug),
+        url: serviceUrl(input.locale, entry.slug),
       };
     }),
   };
@@ -195,16 +196,12 @@ export function buildStructuredDataGraph(input: StructuredDataInput) {
   };
 }
 
-function servicePageUrl(locale: string, slug: string): string {
-  return `${SITE_URL}/${locale}/services/${slug}`;
-}
-
 /**
  * Id compartido por el `Service` del ItemList y el `Service` de la página de
  * detalle: para un consumidor son la misma entidad, no dos.
  */
 function serviceNodeId(locale: string, slug: string): string {
-  return `${servicePageUrl(locale, slug)}#service`;
+  return `${serviceUrl(locale, slug)}#service`;
 }
 
 interface WebPageInput {
@@ -267,7 +264,7 @@ export function buildServicePageGraph(input: {
   siteName: string;
   servicesLabel: string;
 }) {
-  const pageUrl = servicePageUrl(input.locale, input.slug);
+  const pageUrl = serviceUrl(input.locale, input.slug);
   const homeUrl = `${SITE_URL}/${input.locale}`;
   const serviceId = serviceNodeId(input.locale, input.slug);
   const breadcrumbId = `${pageUrl}#breadcrumb`;

@@ -29,6 +29,19 @@ import { estimarAlcance, listarServicios, plataformasSoportadas } from "./tools"
 /** Límite duro del cuerpo HTTP, aplicado antes de mirar el JSON-RPC. */
 export const MCP_MAX_BODY_BYTES = 16 * 1024;
 
+/** Orígenes web propios de los clientes MCP remotos documentados. */
+const ORIGENES_CLIENTES_CONOCIDOS = [
+  // Claude (claude.ai, Desktop y mobile) — Anthropic.
+  "claude.ai",
+  "www.claude.ai",
+  "claude.com",
+  // ChatGPT — OpenAI.
+  "chatgpt.com",
+  "chat.openai.com",
+  // Cursor (cliente de escritorio) — Anysphere.
+  "cursor.com",
+];
+
 /**
  * Host: a propósito no se valida.
  *
@@ -41,20 +54,45 @@ export const MCP_MAX_BODY_BYTES = 16 * 1024;
  * auth, sin credenciales y de solo lectura, así que un Host forjado no alcanza
  * nada que no alcance un POST normal.
  *
- * Origin sí se valida: es barato y no afecta a los clientes MCP que no son
- * navegadores, porque esos no mandan `Origin`. Localhost queda permitido para
- * herramientas de desarrollo (por ejemplo MCP Inspector). La razón de
- * validarlo es acotar el uso desde una página de terceros en el navegador de
- * un visitante (un `fetch` cross-origin manda `Origin`); no protege datos,
- * porque acá no hay auth ni escrituras. Si un conector legítimo recibiera un
- * 403 por mandar su propio `Origin`, la corrección consistente con esa razón
- * —endpoint público, sin estado y de solo lectura— es quitar esta validación,
- * no ampliar el allowlist.
+ * Origin sí se valida: el spec de Streamable HTTP (2025-11-25) exige que el
+ * servidor valide `Origin` en toda conexión entrante para frenar DNS rebinding,
+ * y `originValidationResponse` del SDK lo hace comparando **solo hostnames**
+ * (`new URL(origin).hostname` contra esta allowlist). Sin `Origin` el SDK deja
+ * pasar: los clientes que no son navegadores no lo mandan. Un `Origin` presente
+ * que no se puede parsear —incluido el literal `null` que manda un iframe con
+ * sandbox, que es un Origin de navegador— o cuyo hostname no está en la lista se
+ * rechaza con un 403 JSON-RPC. La comparación es por hostname exacto, no por
+ * sufijo: `claude.ai.evil.example` y `notclaude.ai` no pasan.
+ *
+ * Qué se permite y por qué: el sitio propio, localhost (MCP Inspector y pruebas
+ * locales) y los orígenes web de los tres clientes que se documentan como
+ * conectores remotos —Claude, ChatGPT y Cursor—, por si alguno manda su propio
+ * `Origin`. La razón de validar es acotar el uso desde una página de terceros en
+ * el navegador de un visitante (un `fetch` cross-origin manda `Origin`); no
+ * protege datos, porque acá no hay auth ni escrituras.
+ *
+ * Por qué no se amplía más: la documentación oficial no publica el valor de
+ * `Origin` de esos conectores. Anthropic dice que los conectores remotos se
+ * conectan desde su infraestructura (servidor a servidor, no desde el navegador)
+ * y lista "Strict Origin-header validation" entre las causas comunes de timeouts
+ * en `initialize`; OpenAI y Cursor documentan el conector remoto sin publicar
+ * `Origin`. Por eso se mantiene la validación (el spec la exige), se deja pasar
+ * sin Origin y se agregan los orígenes propios de los tres clientes. Si un
+ * conector legítimo recibiera un 403 real por mandar un `Origin` que no está
+ * acá, la corrección consistente con esa razón —endpoint público, sin estado,
+ * sin auth y de solo lectura— es quitar esta validación, no seguir ampliando el
+ * allowlist.
+ *
+ * Fuentes: https://claude.com/docs/connectors/building/testing ,
+ * https://support.claude.com/en/articles/11175166 ,
+ * https://developers.openai.com/api/docs/guides/custom-mcp-server ,
+ * https://cursor.com/docs/mcp
  */
 const ORIGENES_PERMITIDOS = [
   "tonksolutions.com.ar",
   "www.tonksolutions.com.ar",
   ...localhostAllowedOrigins(),
+  ...ORIGENES_CLIENTES_CONOCIDOS,
 ];
 
 const ANOTACIONES_SOLO_LECTURA = {
@@ -93,7 +131,7 @@ const handler = createMcpHandler(
       {
         title: "Plataformas soportadas",
         description:
-          "Devuelve las plataformas publicadas con las que Tonk Solutions integra. Si se pasa plataforma, indica si figura en la lista, sin distinguir mayúsculas ni acentos. Si no figura, lo dice explícitamente y deriva a contacto: no se asume soporte.",
+          "Devuelve las plataformas publicadas con las que Tonk Solutions integra. Si se pasa plataforma, indica si figura en la lista, sin distinguir mayúsculas ni acentos. Si no figura, lo dice explícitamente, devuelve el nombre consultado en el campo no_verificadas (presente solo cuando hay alguna consulta no reconocida) y deriva a contacto: no se asume soporte.",
         inputSchema: plataformasSoportadasInputSchema,
         annotations: ANOTACIONES_SOLO_LECTURA,
       },

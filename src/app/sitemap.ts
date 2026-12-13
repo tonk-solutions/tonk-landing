@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "./constants";
 import { defaultLocale, locales } from "@/i18n/locales";
-import { getServiceSlugs } from "./services/catalog";
+import { getServiceSlugs, serviceUrl } from "./services/catalog";
 import { buildLanguageAlternates } from "./seo/alternates";
 
 /**
@@ -23,7 +23,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const serviceSlugs = getServiceSlugs();
   const serviceEntries: MetadataRoute.Sitemap = locales.flatMap((locale) =>
     serviceSlugs.map((slug) => ({
-      url: `${SITE_URL}/${locale}/services/${slug}`,
+      url: serviceUrl(locale, slug),
       lastModified: BUILD_DATE,
       alternates: { languages: buildLanguageAlternates(`/services/${slug}`) },
       changeFrequency: "monthly",

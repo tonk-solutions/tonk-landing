@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MCP_URL } from "../constants";
 import { buildLlmsFullTxt, buildLlmsInput, buildLlmsTxt } from "../seo/llms";
 import messages from "../../../messages/es.json";
 
@@ -164,5 +165,73 @@ describe("buildLlmsFullTxt", () => {
     expect(full).not.toContain("Buenos Aires, AR");
     expect(full).not.toContain("{url}");
     expect(full).not.toMatch(/\bSAP\b/i);
+  });
+});
+
+/**
+ * Sección MCP (TL-47): el endpoint público se publica en los dos artefactos LLMO
+ * para que un modelo descubra la herramienta desde el archivo curado.
+ *
+ * Los datos son los del endpoint real (`src/app/mcp/server.ts`): URL canónica de
+ * `MCP_URL`, transporte Streamable HTTP, solo POST y las tres herramientas de
+ * solo lectura. La sección no publica autenticación, precios ni plazos: las
+ * respuestas derivan al contacto por WhatsApp.
+ */
+describe("sección MCP de los artefactos LLMO", () => {
+  const text = buildLlmsTxt(buildLlmsInput(messages));
+  const full = buildLlmsFullTxt(buildLlmsInput(messages));
+  const { mcp } = messages.llms;
+  // Los nombres son los que registra el endpoint; `handler.test.ts` verifica que
+  // el endpoint publique exactamente estos tres, así que un rename cae ahí.
+  const HERRAMIENTAS = ["listar_servicios", "plataformas_soportadas", "estimar_alcance"];
+
+  it("la URL del endpoint sale de la constante compartida", () => {
+    expect(MCP_URL).toBe("https://tonksolutions.com.ar/mcp");
+  });
+
+  it.each([
+    ["llms.txt", text],
+    ["llms-full.txt", full],
+  ])("%s publica endpoint, transporte y solo lectura", (_archivo, documento) => {
+    expect(documento).toContain(`## ${mcp.heading}`);
+    expect(documento).toContain(`${mcp.endpointLabel}: ${MCP_URL}`);
+    expect(documento).toContain("Streamable HTTP");
+    expect(documento).toContain(mcp.access);
+    expect(mcp.access).toMatch(/solo lectura/);
+    expect(mcp.access).toMatch(/sin autenticaci[oó]n/);
+    expect(mcp.access).toMatch(/POST/);
+    expect(mcp.access).toMatch(/405/);
+  });
+
+  it.each([
+    ["llms.txt", text],
+    ["llms-full.txt", full],
+  ])("%s publica las tres herramientas con su línea", (_archivo, documento) => {
+    expect(mcp.tools.map((herramienta) => herramienta.name)).toEqual(HERRAMIENTAS);
+
+    for (const herramienta of mcp.tools) {
+      expect(documento).toContain(`${herramienta.name}: ${herramienta.line}`);
+    }
+  });
+
+  it.each([
+    ["llms.txt", text],
+    ["llms-full.txt", full],
+  ])("%s aclara que la respuesta no es presupuesto ni plazo", (_archivo, documento) => {
+    expect(documento).toContain(mcp.note);
+    expect(mcp.note).toMatch(/WhatsApp/);
+    expect(mcp.note).toMatch(/presupuesto/);
+    expect(mcp.note).toMatch(/plazo/);
+  });
+
+  it("no publica autenticación, precios ni cifras en la sección MCP", () => {
+    for (const documento of [text, full]) {
+      const seccion = documento.split(`## ${mcp.heading}`)[1]?.split("\n## ")[0];
+      if (seccion === undefined) throw new Error("Falta la sección MCP");
+
+      expect(seccion).not.toMatch(/OAuth/i);
+      expect(seccion).not.toMatch(/precio|price/i);
+      expect(seccion).not.toMatch(/\bUSD\b|\$\s?\d/);
+    }
   });
 });
