@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { MCP_URL, WHATSAPP_URL } from "../../constants";
+import { MCP_PATH, MCP_URL, WHATSAPP_URL } from "../../constants";
 // La función de Netlify vive en un `.mts`; se importa como `.mjs` porque es el
 // especificador que TypeScript resuelve a `.mts` con `moduleResolution:
 // "bundler"` sin habilitar `allowImportingTsExtensions`, y que Vite resuelve en
@@ -104,7 +104,10 @@ async function llamarHerramienta(
 
 describe("endpoint MCP", () => {
   it("se monta en /mcp", async () => {
+    // Netlify extrae `config` por análisis estático: el literal del módulo y la
+    // constante compartida podrían separarse sin que nada falle en runtime.
     expect(config.path).toBe("/mcp");
+    expect(config.path).toBe(MCP_PATH);
 
     const response = await mcpFunction(
       solicitud({

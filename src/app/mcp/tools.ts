@@ -223,10 +223,13 @@ const PALABRAS_VACIAS = new Set([
  * menciones; nunca agregan plataformas nuevas a la respuesta.
  *
  * La clave es el nombre publicado normalizado. Es privado a propósito: el
- * contrato es la respuesta de `plataformasSoportadas`, y un test cubre los
- * alias contra la API pública para que un cambio de copy no los deje
- * desincronizados en silencio.
+ * contrato es la respuesta de `plataformasSoportadas`.
+ *
+ * La tabla de `tools.test.ts` enumera estos alias a mano, junto a este mapa, y
+ * verifica cada uno por la API pública. No hay sincronización automática: hay
+ * que actualizar ambas al agregar o quitar un alias.
  */
+// Si agregás un alias, sumalo a la tabla de tools.test.ts.
 const ALIAS_PLATAFORMA: Record<string, string[]> = {
   "dynamics 365": ["dynamics"],
   "google cloud": ["gcp"],
@@ -291,7 +294,8 @@ const SENALES_TALENT_FRASES: string[][] = [
  * Señales ambiguas: también describen acciones comerciales sobre servicios o
  * cosas ("contratar un servicio", "seleccionar un ERP", "incorporar IA",
  * "onboarding de una herramienta"). Solo cuentan si la descripción además
- * nombra personas (`SUJETOS_PERSONAS`).
+ * nombra personas con un sustantivo inequívoco (`SUJETOS_PERSONAS`); los
+ * colectivos y grupos tienen su propia tabla de verbos.
  *
  * Las conjugaciones se enumeran sobre la palabra completa: `hir` acepta
  * `hire`/`hires`/`hired`/`hiring` y `contrat` acepta `contratar`, `contrata`
@@ -301,6 +305,7 @@ const SENALES_CONTRATACION_AMBIGUAS: RegExp[] = [
   /^contrat(?:a|e|en|o|as|ar|amos|ando|ado|ada|ados|adas|aron|acion|aciones)$/,
   /^seleccion(?:a|e|en|o|as|ar|amos|ando|ado|ada|ados|adas|es)?$/,
   /^perfil(?:es)?$/,
+  /^profiles?$/,
   /^hir(?:e|es|ed|ing)$/,
   /^screen(?:s|ed|ing)?$/,
   /^entrevist\w*$/,
@@ -313,24 +318,26 @@ const SENALES_CONTRATACION_AMBIGUAS: RegExp[] = [
 const SENALES_BUSQUEDA: RegExp[] = [/^busc\w*$/, /^busq\w*$/, /^search\w*$/];
 
 /**
- * Sustantivos que indican que la búsqueda es de personas y no de cosas. Se
- * comparan por palabra completa con plural simple o en `-es`
- * (`developer`/`developers`, `perfil`/`perfiles`), no por prefijo suelto:
+ * Nivel 1 — sustantivos de persona inequívocos: nombran a alguien a quien se
+ * contrata, así que habilitan la línea talent por sí solos o junto con
+ * cualquier señal ambigua.
+ *
+ * Se comparan por palabra completa con plural simple o en `-es`
+ * (`developer`/`developers`, `candidato`/`candidatos`), no por prefijo suelto:
  * `dev` no debe habilitar `devoluciones` ni `ingenier` a `ingeniería`.
  *
  * Fuera de la lista, a propósito:
+ * - `perfil`/`profile`: describen la ficha de una persona o de una empresa, no
+ *   a una persona a contratar. Quedan solo como señal ambigua
+ *   (`SENALES_CONTRATACION_AMBIGUAS`): "Quiero actualizar mi perfil de usuario"
+ *   no pide personal; "Busco perfiles de ingenieros" habilita por `ingenieros`.
+ * - `staff` y `personal`: son colectivos y sueltos no dicen que se busquen
+ *   personas; viven en `COLECTIVOS_PERSONAS` y piden un verbo explícito.
  * - `equipo`/`team`: un equipo existente es el destinatario del pedido
- *   ("incorporar IA a mi equipo de ventas"), no personal a contratar.
- * - `personal`: además de ser colectivo y ambiguo, su plural en `-es` coincide
- *   con `personales`, así que "datos personales" contaba como personas.
- * - `staff`: suelto no dice que se busquen personas; lo que habilita es la
- *   frase `staff augmentation` o `aumento de staff` (`SENALES_TALENT_FRASES`).
- * - `profil` era una raíz truncada que solo cubría `profiles`; se reemplaza por
- *   el sustantivo completo `profile`.
+ *   ("incorporar IA a mi equipo de ventas"), no personal a contratar; viven en
+ *   `GRUPOS_PERSONAS` y solo habilitan con verbo de contratación.
  */
 const SUJETOS_PERSONAS = [
-  "perfil",
-  "profile",
   "desarrollador",
   "desarrolladora",
   "developer",
@@ -350,6 +357,50 @@ const SUJETOS_PERSONAS = [
   "programador",
   "programadora",
   "programmer",
+];
+
+/**
+ * Nivel 2a — colectivos de personas. Sueltos no alcanzan ("datos personales",
+ * "personal" dentro de otro sintagma), así que habilitan solo junto a un verbo
+ * explícito de sumar, contratar o buscar (`VERBOS_SUMAR_PERSONAS`).
+ *
+ * Match EXACTO de la palabra, sin plural en `-es` ni simple: `personal` + `es`
+ * da `personales`, el adjetivo de "datos personales", que no es el colectivo de
+ * gente.
+ */
+const COLECTIVOS_PERSONAS = ["staff", "personal"];
+
+/**
+ * Nivel 2b — grupos. Un equipo puede ser el destinatario del pedido, así que
+ * habilitan solo con verbo de contratación (`VERBOS_CONTRATAR_GRUPO`): nunca
+ * con `incorporar`, `sumar`, `add` ni `onboarding` ("Quiero incorporar IA a mi
+ * equipo de ventas", "I want to add AI to my sales team", "onboarding de una
+ * herramienta para mi equipo"). Aceptan singular o plural simple.
+ */
+const GRUPOS_PERSONAS = ["equipo", "team"];
+
+/**
+ * Verbos explícitos que convierten un colectivo (`staff`, `personal`) en un
+ * pedido de personas. Se enumeran las formas en vez de usar `contrat*` suelto:
+ * `contratos` y `contracts` son sustantivos, no contrataciones.
+ */
+const VERBOS_SUMAR_PERSONAS: RegExp[] = [
+  /^contrat(?!os$|s$)\w*$/, // contratar, contrata, contratamos, contratación
+  /^hir\w*$/, // hire, hires, hired, hiring
+  /^suma\w*$/, // sumar, suma, sumamos, sumando
+  /^add(?:s|ed|ing)?$/, // add, adds, added, adding
+  /^busc\w*$/, // buscar, busco, buscamos
+  /^busq\w*$/, // búsqueda, búsquedas
+  /^search\w*$/, // search, searching, searched
+];
+
+/**
+ * Verbos que habilitan un grupo (`equipo`/`team`): solo contratar. Sumar,
+ * incorporar o agregar algo a un equipo existente no pide personas.
+ */
+const VERBOS_CONTRATAR_GRUPO: RegExp[] = [
+  /^contrat(?!os$|s$)\w*$/,
+  /^hir\w*$/,
 ];
 
 /** Señales que además habilitan el servicio de onboarding. */
@@ -384,6 +435,18 @@ function esSujetoPersona(token: string): boolean {
   );
 }
 
+/** Colectivo de personas: solo la palabra exacta, sin plural. */
+function esColectivoPersona(token: string): boolean {
+  return COLECTIVOS_PERSONAS.includes(token);
+}
+
+/** Grupo de personas: singular o plural simple (`equipo`/`equipos`). */
+function esGrupoPersona(token: string): boolean {
+  return GRUPOS_PERSONAS.some(
+    (grupo) => token === grupo || token === `${grupo}s`,
+  );
+}
+
 function detectarSenalesTalent(descripcion: string): SenalesTalent {
   const tokens = terminos(descripcion);
 
@@ -407,7 +470,27 @@ function detectarSenalesTalent(descripcion: string): SenalesTalent {
         ]
       : [];
 
-  const senales = [...new Set([...directas, ...contextuales])];
+  // Colectivos y grupos no alcanzan sueltos: solo cuentan cuando el texto
+  // trae además el verbo explícito que los convierte en pedido de personas.
+  const verbosSuma = palabrasQueCoinciden(tokens, VERBOS_SUMAR_PERSONAS);
+  const colectivosPresentes = [
+    ...new Set(tokens.filter(esColectivoPersona)),
+  ];
+  const colectivos =
+    colectivosPresentes.length > 0 && verbosSuma.length > 0
+      ? [...colectivosPresentes, ...verbosSuma]
+      : [];
+
+  const verbosGrupo = palabrasQueCoinciden(tokens, VERBOS_CONTRATAR_GRUPO);
+  const gruposPresentes = [...new Set(tokens.filter(esGrupoPersona))];
+  const grupos =
+    gruposPresentes.length > 0 && verbosGrupo.length > 0
+      ? [...gruposPresentes, ...verbosGrupo]
+      : [];
+
+  const senales = [
+    ...new Set([...directas, ...contextuales, ...colectivos, ...grupos]),
+  ];
 
   return {
     habilitada: senales.length > 0,

@@ -194,6 +194,10 @@ describe("aliases de plataforma", () => {
    * contrato que importa es la respuesta de `plataformas_soportadas`, así que
    * se verifica por la API pública. `own api`/`Own APIs` existe solo en el
    * locale `en`, donde los mensajes traducen ese nombre.
+   *
+   * La tabla se mantiene a mano junto a `ALIAS_PLATAFORMA` en `tools.ts`: si
+   * agregás un alias en el mapa, sumalo acá. La aserción de cantidad evita
+   * que la tabla quede corta en silencio.
    */
   const ALIASES: Array<[alias: string, publicado: string]> = [
     ["dynamics", "Dynamics 365"],
@@ -203,6 +207,11 @@ describe("aliases de plataforma", () => {
     ["api propia", "APIs propias"],
     ["own api", "Own APIs"],
   ];
+
+  it("la tabla cubre los seis alias del mapa privado, sin repetidos", () => {
+    expect(ALIASES).toHaveLength(6);
+    expect(new Set(ALIASES.map(([alias]) => alias)).size).toBe(6);
+  });
 
   it("cada nombre publicado de la tabla existe en integrations.platforms de es o de en", () => {
     const publicadas = new Set(
@@ -549,8 +558,32 @@ describe("estimar_alcance · línea talent: personas, no equipos ni servicios", 
       locale: "en" as const,
       descripcion: "We need image augmentation for our training set",
     },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero actualizar mi perfil de usuario en el portal",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "I need to update my user profile in the portal",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito completar el perfil de la empresa en LinkedIn",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need to complete the company profile on LinkedIn",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "Update my user profile settings",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Actualizar la configuración de mi perfil de usuario",
+    },
   ])(
-    "no ofrece servicios de talent para equipos, servicios, contratos, datos ni pedidos técnicos ($descripcion)",
+    "no ofrece servicios de talent para equipos, servicios, contratos, datos, perfiles ni pedidos técnicos ($descripcion)",
     ({ locale, descripcion }) => {
       const resultado = estimarAlcance({ descripcion, locale });
 
@@ -607,6 +640,30 @@ describe("estimar_alcance · línea talent: personas, no equipos ni servicios", 
       locale: "en" as const,
       descripcion: "We want to recruit technical candidates",
     },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero contratar un equipo de desarrollo dedicado",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "I need to hire a dedicated development team",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito sumar personal para el área de datos",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need to add staff to the project",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Busco staff para el proyecto",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "Searching for staff for the project",
+    },
   ])(
     "sí ofrece technical-recruitment cuando se buscan personas ($descripcion)",
     ({ locale, descripcion }) => {
@@ -616,6 +673,26 @@ describe("estimar_alcance · línea talent: personas, no equipos ni servicios", 
       }).servicios_relevantes.map((servicio) => servicio.slug);
 
       expect(slugs).toContain("technical-recruitment");
+    },
+  );
+
+  it.each([
+    { locale: "es" as const, descripcion: "Necesito staff para el proyecto" },
+    { locale: "en" as const, descripcion: "We need staff for the project" },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito un equipo de desarrollo",
+    },
+    { locale: "en" as const, descripcion: "We need a development team" },
+  ])(
+    "no habilita talent con un colectivo o grupo sin verbo explícito ($descripcion)",
+    ({ locale, descripcion }) => {
+      const talent = estimarAlcance({
+        descripcion,
+        locale,
+      }).servicios_relevantes.filter((servicio) => servicio.linea === "talent");
+
+      expect(talent).toHaveLength(0);
     },
   );
 });

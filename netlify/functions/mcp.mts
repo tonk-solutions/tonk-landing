@@ -10,7 +10,6 @@
  */
 
 import type { Config } from "@netlify/functions";
-import { MCP_PATH } from "../../src/app/constants";
 import { fetchMcp } from "../../src/app/mcp/server";
 
 async function mcpFunction(request: Request): Promise<Response> {
@@ -19,4 +18,8 @@ async function mcpFunction(request: Request): Promise<Response> {
 
 export default mcpFunction;
 
-export const config: Config = { path: MCP_PATH };
+// Netlify extrae `config` por análisis estático en build time, no ejecutando el
+// módulo: solo resuelve literales. Un identificador (`MCP_PATH`) deja
+// `path: undefined` sin error ni warning y la ruta `/mcp` deja de publicarse.
+// El literal es obligatorio; `handler.test.ts` acopla el valor a `MCP_PATH`.
+export const config: Config = { path: "/mcp" };

@@ -345,30 +345,30 @@
     "homeEn": "Home in English",
     "companyLinkedinLabel": "Company LinkedIn",
     "mcp": {
-        "heading": "MCP",
-        "endpointLabel": "Endpoint",
-        "transportLabel": "Transport",
-        "transport": "Streamable HTTP",
-        "accessLabel": "Access",
-        "access": "Public read-only endpoint without authentication. Accepts POST only; GET and DELETE return 405.",
-        "toolsLabel": "Tools",
-        "tools": [
-            {
-                "name": "listar_servicios",
-                "line": "Lists the published services with slug, line (craft or talent), title, description and detail URL."
-            },
-            {
-                "name": "plataformas_soportadas",
-                "line": "Returns the published platforms Tonk Solutions integrates with and whether a queried platform appears in the list."
-            },
-            {
-                "name": "estimar_alcance",
-                "line": "Oriented, deterministic scope estimate from a description and the declared platforms."
-            }
-        ],
-        "note": "Responses point to the WhatsApp contact. They are neither a quote nor a timeline."
+      "heading": "MCP",
+      "endpointLabel": "Endpoint",
+      "transportLabel": "Transport",
+      "transport": "Streamable HTTP",
+      "accessLabel": "Access",
+      "access": "Public read-only endpoint without authentication. Accepts POST only; GET and DELETE return 405.",
+      "toolsLabel": "Tools",
+      "tools": [
+        {
+          "name": "listar_servicios",
+          "line": "Lists the published services with slug, line (craft or talent), title, description and detail URL."
+        },
+        {
+          "name": "plataformas_soportadas",
+          "line": "Returns the published platforms Tonk Solutions integrates with and whether a queried platform appears in the list."
+        },
+        {
+          "name": "estimar_alcance",
+          "line": "Oriented, deterministic scope estimate from a description and the declared platforms."
+        }
+      ],
+      "note": "Responses point to the WhatsApp contact. They are neither a quote nor a timeline."
     }
-},
+  },
   "landing": {
     "enterpriseIntegrations": {
       "meta": {

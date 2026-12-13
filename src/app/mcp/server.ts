@@ -7,10 +7,11 @@
  * `2025-11-25` y `2025-06-18` entre las versiones soportadas) y la era 2026
  * desde la misma entrada.
  *
- * Antes de delegar se aplican las guardas del endpoint: solo POST, Origin de
- * producción/localhost y un cuerpo máximo de 16 KB. El tope real lo aplica el
- * SDK con `maxRequestBodySize` (declarado o en streaming); la guarda propia
- * solo cubre el caso barato de `content-length` declarado.
+ * Antes de delegar se aplican las guardas del endpoint: solo POST, Origin del
+ * sitio, localhost y orígenes web de clientes MCP conocidos, y un cuerpo máximo
+ * de 16 KB. El tope real lo aplica el SDK con `maxRequestBodySize` (declarado o
+ * en streaming); la guarda propia solo cubre el caso barato de
+ * `content-length` declarado.
  */
 
 import {
@@ -29,16 +30,27 @@ import { estimarAlcance, listarServicios, plataformasSoportadas } from "./tools"
 /** Límite duro del cuerpo HTTP, aplicado antes de mirar el JSON-RPC. */
 export const MCP_MAX_BODY_BYTES = 16 * 1024;
 
-/** Orígenes web propios de los clientes MCP remotos documentados. */
+/**
+ * Dominios web oficiales de cada proveedor: `claude.ai` y `claude.com` son de
+ * Anthropic (la app web y el sitio de documentación/corporativo), `chatgpt.com`
+ * y `chat.openai.com` de OpenAI, y `cursor.com` de Anysphere.
+ *
+ * No son evidencia de que esos clientes manden `Origin`: la documentación de
+ * los tres no publica el valor y sus conectores remotos se conectan servidor a
+ * servidor. Se permiten por compatibilidad preventiva, para no responder 403 si
+ * alguno llega desde su web. La protección contra navegadores ajenos se
+ * mantiene: el allowlist sigue acotando qué páginas pueden hacer un `fetch`
+ * cross-origin, y cualquier hostname fuera de la lista sigue recibiendo 403.
+ */
 const ORIGENES_CLIENTES_CONOCIDOS = [
-  // Claude (claude.ai, Desktop y mobile) — Anthropic.
+  // Anthropic: app web (claude.ai) y sitio de documentación (claude.com).
   "claude.ai",
   "www.claude.ai",
   "claude.com",
-  // ChatGPT — OpenAI.
+  // OpenAI.
   "chatgpt.com",
   "chat.openai.com",
-  // Cursor (cliente de escritorio) — Anysphere.
+  // Anysphere.
   "cursor.com",
 ];
 
@@ -65,11 +77,12 @@ const ORIGENES_CLIENTES_CONOCIDOS = [
  * sufijo: `claude.ai.evil.example` y `notclaude.ai` no pasan.
  *
  * Qué se permite y por qué: el sitio propio, localhost (MCP Inspector y pruebas
- * locales) y los orígenes web de los tres clientes que se documentan como
- * conectores remotos —Claude, ChatGPT y Cursor—, por si alguno manda su propio
- * `Origin`. La razón de validar es acotar el uso desde una página de terceros en
- * el navegador de un visitante (un `fetch` cross-origin manda `Origin`); no
- * protege datos, porque acá no hay auth ni escrituras.
+ * locales) y los dominios web oficiales de los proveedores de los tres clientes
+ * que se documentan como conectores remotos —Anthropic, OpenAI y
+ * Anysphere—, por compatibilidad preventiva y no porque haya evidencia de que
+ * manden `Origin`. La razón de validar es acotar el uso desde una página de
+ * terceros en el navegador de un visitante (un `fetch` cross-origin manda
+ * `Origin`); no protege datos, porque acá no hay auth ni escrituras.
  *
  * Por qué no se amplía más: la documentación oficial no publica el valor de
  * `Origin` de esos conectores. Anthropic dice que los conectores remotos se
@@ -77,11 +90,11 @@ const ORIGENES_CLIENTES_CONOCIDOS = [
  * y lista "Strict Origin-header validation" entre las causas comunes de timeouts
  * en `initialize`; OpenAI y Cursor documentan el conector remoto sin publicar
  * `Origin`. Por eso se mantiene la validación (el spec la exige), se deja pasar
- * sin Origin y se agregan los orígenes propios de los tres clientes. Si un
- * conector legítimo recibiera un 403 real por mandar un `Origin` que no está
- * acá, la corrección consistente con esa razón —endpoint público, sin estado,
- * sin auth y de solo lectura— es quitar esta validación, no seguir ampliando el
- * allowlist.
+ * sin Origin y se permiten los dominios web oficiales de esos proveedores por
+ * compatibilidad preventiva. Si un conector legítimo recibiera un 403 real por
+ * mandar un `Origin` que no está acá, la corrección consistente con esa razón
+ * —endpoint público, sin estado, sin auth y de solo lectura— es quitar esta
+ * validación, no seguir ampliando el allowlist.
  *
  * Fuentes: https://claude.com/docs/connectors/building/testing ,
  * https://support.claude.com/en/articles/11175166 ,
