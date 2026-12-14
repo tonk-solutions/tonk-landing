@@ -27,7 +27,6 @@ import {
 } from "../../services/catalog";
 import { estimarAlcanceInputSchema } from "../schemas";
 import {
-  ALIAS_PLATAFORMA,
   estimarAlcance,
   listarServicios,
   plataformasSoportadas,
@@ -157,48 +156,87 @@ describe("plataformas_soportadas", () => {
           ? /no está en la lista de plataformas publicadas/
           : /is not on the published platform list/,
       );
+      expect(resultado.no_verificadas).toEqual(["SAP"]);
       expect(resultado.contacto.whatsapp).toBe(WHATSAPP_URL);
       expect(resultado.contacto.email).toBe(CONTACT_EMAIL);
     },
   );
+
+  it.each(LOCALES)(
+    "no expone no_verificadas cuando la consulta está en la lista (%s)",
+    (locale) => {
+      const porNombre = plataformasSoportadas(locale, "Mercado Pago");
+      const porAlias = plataformasSoportadas(locale, "WhatsApp");
+      const sinConsulta = plataformasSoportadas(locale);
+
+      expect(porNombre.consulta?.listada).toBe(true);
+      expect(porNombre).not.toHaveProperty("no_verificadas");
+      expect(porAlias.consulta?.listada).toBe(true);
+      expect(porAlias).not.toHaveProperty("no_verificadas");
+      expect(sinConsulta).not.toHaveProperty("no_verificadas");
+    },
+  );
+
+  it.each(LOCALES)(
+    "publica el nombre limpio de una consulta no reconocida (%s)",
+    (locale) => {
+      const resultado = plataformasSoportadas(locale, "  SAP  ");
+
+      expect(resultado.consulta?.plataforma).toBe("SAP");
+      expect(resultado.no_verificadas).toEqual(["SAP"]);
+    },
+  );
 });
 
-describe("ALIAS_PLATAFORMA", () => {
-  it("cada clave es una plataforma publicada en es o en", () => {
-    const publicadas = [
-      ...new Set(
-        LOCALES.flatMap((locale) => MENSAJES[locale].integrations.platforms),
-      ),
-    ].map(normalizar);
+describe("aliases de plataforma", () => {
+  /**
+   * Tabla explícita alias → nombre publicado. El mapa de alias es privado: el
+   * contrato que importa es la respuesta de `plataformas_soportadas`, así que
+   * se verifica por la API pública. `own api`/`Own APIs` existe solo en el
+   * locale `en`, donde los mensajes traducen ese nombre.
+   *
+   * La tabla se mantiene a mano junto a `ALIAS_PLATAFORMA` en `tools.ts`: si
+   * agregás un alias en el mapa, sumalo acá. El mapa es privado a propósito y
+   * no se vuelve a exportar, así que ningún test puede notar que el mapa creció:
+   * este comentario es el único aviso.
+   */
+  const ALIASES: Array<[alias: string, publicado: string]> = [
+    ["dynamics", "Dynamics 365"],
+    ["gcp", "Google Cloud"],
+    ["mercadopago", "Mercado Pago"],
+    ["whatsapp", "WhatsApp Business API"],
+    ["api propia", "APIs propias"],
+    ["own api", "Own APIs"],
+  ];
 
-    for (const clave of Object.keys(ALIAS_PLATAFORMA)) {
+  it("cada nombre publicado de la tabla existe en integrations.platforms de es o de en", () => {
+    const publicadas = new Set(
+      LOCALES.flatMap((locale) => MENSAJES[locale].integrations.platforms),
+    );
+
+    for (const [alias, publicado] of ALIASES) {
       expect(
         publicadas,
-        `la clave "${clave}" no está en integrations.platforms de es ni de en`,
-      ).toContain(clave);
+        `el alias "${alias}" apunta a "${publicado}", que no está publicado en es ni en`,
+      ).toContain(publicado);
     }
   });
 
-  it("cada alias resuelve al nombre publicado de su clave en cada locale", () => {
-    for (const [clave, alias] of Object.entries(ALIAS_PLATAFORMA)) {
-      expect(alias.length).toBeGreaterThan(0);
+  it.each(LOCALES)("cada alias resuelve al nombre publicado en %s", (locale) => {
+    const publicadas = MENSAJES[locale].integrations.platforms;
 
-      for (const locale of LOCALES) {
-        const publicada = MENSAJES[locale].integrations.platforms.find(
-          (candidata) => normalizar(candidata) === clave,
-        );
-        if (!publicada) continue;
+    for (const [alias, publicado] of ALIASES) {
+      // El nombre puede no existir en este locale (`Own APIs` solo está en
+      // `en`); el test anterior garantiza que cada caso cubre al menos uno.
+      if (!publicadas.includes(publicado)) continue;
 
-        for (const valor of alias) {
-          const resultado = plataformasSoportadas(locale, valor);
+      const resultado = plataformasSoportadas(locale, alias);
 
-          expect(
-            resultado.consulta?.listada,
-            `el alias "${valor}" de "${clave}" no resuelve en ${locale}`,
-          ).toBe(true);
-          expect(resultado.consulta?.coincide_con).toBe(publicada);
-        }
-      }
+      expect(
+        resultado.consulta?.listada,
+        `el alias "${alias}" de "${publicado}" no resuelve en ${locale}`,
+      ).toBe(true);
+      expect(resultado.consulta?.coincide_con).toBe(publicado);
     }
   });
 });
@@ -461,6 +499,293 @@ describe("estimar_alcance · línea talent", () => {
       expect(talent).toHaveLength(0);
     },
   );
+});
+
+/**
+ * La línea talent solo se ofrece cuando el texto habla de contratar o sumar
+ * personas. Un equipo existente, un servicio o una herramienta no son personas:
+ * "mi equipo de ventas" describe a quién se le agrega algo, no una búsqueda de
+ * personal. Tampoco lo es un pedido técnico de IA como "data augmentation".
+ */
+describe("estimar_alcance · línea talent: personas, no equipos ni servicios", () => {
+  it.each([
+    {
+      locale: "es" as const,
+      descripcion: "Quiero incorporar IA a mi equipo de ventas",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "I want to add AI to my sales team",
+    },
+    { locale: "es" as const, descripcion: "Quiero contratar sus servicios" },
+    {
+      locale: "en" as const,
+      descripcion: "I want to hire your services",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito revisar los contratos de alquiler",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "I need to review rental contracts",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero hacer onboarding de una herramienta para mi equipo",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need onboarding for a tool for our team",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito resguardar los datos personales de mis clientes",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need to handle personal data from our customers",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero aplicar data augmentation a mi modelo de IA",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need image augmentation for our training set",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero actualizar mi perfil de usuario en el portal",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "I need to update my user profile in the portal",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito completar el perfil de la empresa en LinkedIn",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need to complete the company profile on LinkedIn",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "Update my user profile settings",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Actualizar la configuración de mi perfil de usuario",
+    },
+  ])(
+    "no ofrece servicios de talent para equipos, servicios, contratos, datos, perfiles ni pedidos técnicos ($descripcion)",
+    ({ locale, descripcion }) => {
+      const resultado = estimarAlcance({ descripcion, locale });
+
+      expect(
+        resultado.servicios_relevantes.filter(
+          (servicio) => servicio.linea === "talent",
+        ),
+      ).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    {
+      locale: "es" as const,
+      descripcion: "Necesito contratar dos desarrolladores backend",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero sumar un dev senior a mi equipo",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Busco perfiles de ingenieros",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesitamos staff augmentation",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesitamos aumento de staff",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Queremos reclutar candidatos técnicos",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need to hire two backend developers",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "I want to add a senior dev to my team",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "Looking for engineer profiles",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need staff augmentation",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We want to recruit technical candidates",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero contratar un equipo de desarrollo dedicado",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "I need to hire a dedicated development team",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito sumar personal para el área de datos",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need to add staff to the project",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Busco staff para el proyecto",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "Searching for staff for the project",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito staff para el proyecto",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We need staff for the project",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Contratar un equipo de marketing",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero contratar personal",
+    },
+  ])(
+    "sí ofrece technical-recruitment cuando se buscan personas ($descripcion)",
+    ({ locale, descripcion }) => {
+      const slugs = estimarAlcance({
+        descripcion,
+        locale,
+      }).servicios_relevantes.map((servicio) => servicio.slug);
+
+      expect(slugs).toContain("technical-recruitment");
+    },
+  );
+
+  it.each([
+    {
+      locale: "es" as const,
+      descripcion: "Necesito un equipo de desarrollo",
+    },
+    { locale: "en" as const, descripcion: "We need a development team" },
+  ])(
+    "un colectivo o grupo sin verbo adyacente de sumar/contratar/buscar no alcanza ($descripcion)",
+    ({ locale, descripcion }) => {
+      const talent = estimarAlcance({
+        descripcion,
+        locale,
+      }).servicios_relevantes.filter((servicio) => servicio.linea === "talent");
+
+      expect(talent).toHaveLength(0);
+    },
+  );
+
+  // La regla es de adyacencia, no de co-ocurrencia: el verbo de sumar o
+  // contratar tiene que estar pegado al colectivo o al grupo. Un verbo en otra
+  // posición del texto no convierte el destinatario en personal a contratar.
+  it.each([
+    {
+      locale: "es" as const,
+      descripcion: "Quiero sumar IA a mi staff de soporte",
+    },
+    { locale: "en" as const, descripcion: "I want to add AI to my staff" },
+    {
+      locale: "en" as const,
+      descripcion: "We plan to add automation for our staff",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Busco un hosting personal para mi marca",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Busco un plan personal para mi empresa",
+    },
+    { locale: "es" as const, descripcion: "Estoy buscando un blog personal" },
+    {
+      locale: "en" as const,
+      descripcion: "I want to add personal data encryption to the app",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "Add a personal note to each invoice",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "We are searching for a personal trainer",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito el contrato para mi equipo de ventas",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito un contrato para mi personal",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Necesito revisar el contrato de mi personal",
+    },
+    {
+      locale: "es" as const,
+      descripcion: "Quiero incorporar IA a mi equipo de ventas",
+    },
+    {
+      locale: "en" as const,
+      descripcion: "I want to add AI to my sales team",
+    },
+    { locale: "es" as const, descripcion: "datos personales" },
+    { locale: "en" as const, descripcion: "data augmentation" },
+  ])(
+    "no habilita talent cuando el colectivo o el grupo no tiene el verbo adyacente ($descripcion)",
+    ({ locale, descripcion }) => {
+      const talent = estimarAlcance({
+        descripcion,
+        locale,
+      }).servicios_relevantes.filter((servicio) => servicio.linea === "talent");
+
+      expect(talent).toHaveLength(0);
+    },
+  );
+
+  // Límite conocido y aceptado: `personal` es también adjetivo ("personal
+  // capacitado", "hosting personal"), así que sin un verbo de suma o
+  // contratación pegado no habilita talent. Se fija para que un cambio futuro
+  // no lo introduzca sin decisión de producto.
+  it("deja `Necesito personal capacitado en IA` sin talent, a propósito", () => {
+    const talent = estimarAlcance({
+      descripcion: "Necesito personal capacitado en IA",
+      locale: "es",
+    }).servicios_relevantes.filter((servicio) => servicio.linea === "talent");
+
+    expect(talent).toHaveLength(0);
+  });
 });
 
 describe("validación de entrada", () => {

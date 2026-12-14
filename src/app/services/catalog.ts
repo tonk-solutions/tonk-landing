@@ -10,6 +10,8 @@
 
 import type { ServiceGroup } from "@/app/[locale]/components/home/ServicesAccordion";
 
+import { SITE_URL } from "../constants";
+
 export type ServiceBranch = "craft" | "talent";
 
 export interface ServiceCatalogEntry {
@@ -45,6 +47,19 @@ export function getServiceEntry(slug: string): ServiceCatalogEntry | undefined {
 
 export function getServiceSlugs(): string[] {
   return SERVICES_CATALOG.map((entry) => entry.slug);
+}
+
+/**
+ * URL canónica de la página de detalle de un servicio.
+ *
+ * La ruta absoluta se arma acá y no en cada consumidor (metadata de la página,
+ * `/llms.txt`, JSON-LD, sitemap y endpoint MCP) para que un cambio de formato
+ * no deje copias desincronizadas. Los consumidores que se empaquetan fuera de
+ * Next.js (la Netlify Function) la importan de forma relativa: ese bundler no
+ * resuelve el alias `@/`.
+ */
+export function serviceUrl(locale: string, slug: string): string {
+  return `${SITE_URL}/${locale}/services/${slug}`;
 }
 
 /** Raised when the messages for a locale do not match the catalog. */

@@ -12,10 +12,11 @@
  */
 
 import { CASE_STUDIES } from "../cases/catalog";
-import { CONTACT_EMAIL, SITE_URL, WHATSAPP_URL } from "../constants";
+import { CONTACT_EMAIL, WHATSAPP_URL } from "../constants";
 import {
   SERVICES_CATALOG,
   pickServiceContent,
+  serviceUrl,
   type ServiceBranch,
   type ServiceContent,
 } from "../services/catalog";
@@ -63,6 +64,12 @@ export interface PlataformasSoportadasResultado {
   locale: McpLocale;
   plataformas: string[];
   consulta: ConsultaPlataforma | null;
+  /**
+   * Nombres consultados que no se reconocen en la lista publicada. El campo
+   * solo aparece cuando hay alguno: en consultas reconocidas o sin consulta no
+   * existe, para que un cliente no lea una lista vacía como dato publicado.
+   */
+  no_verificadas?: string[];
   contacto: ContactoResultado;
 }
 
@@ -215,11 +222,14 @@ const PALABRAS_VACIAS = new Set([
  * la misma plataforma. Se usan solo para responder consultas y detectar
  * menciones; nunca agregan plataformas nuevas a la respuesta.
  *
- * La clave es el nombre publicado normalizado. Un test verifica que cada clave
- * exista en `integrations.platforms` de es o de en, para que un cambio de copy
- * no deje el alias desincronizado en silencio.
+ * La clave es el nombre publicado normalizado. Es privado a propósito: el
+ * contrato es la respuesta de `plataformasSoportadas`.
+ *
+ * La tabla de `tools.test.ts` enumera estos alias a mano, junto a este mapa, y
+ * verifica cada uno por la API pública. No hay sincronización automática: hay
+ * que actualizar ambas al agregar o quitar un alias.
  */
-export const ALIAS_PLATAFORMA: Record<string, string[]> = {
+const ALIAS_PLATAFORMA: Record<string, string[]> = {
   "dynamics 365": ["dynamics"],
   "google cloud": ["gcp"],
   "mercado pago": ["mercadopago"],
@@ -259,10 +269,32 @@ const SENALES_TALENT_DIRECTAS: RegExp[] = [
 ];
 
 /**
+ * Frases completas que habilitan talent por sí solas.
+ *
+ * `augmentation` suelta no es señal: en la línea de IA, "data augmentation" o
+ * "image augmentation" son pedidos técnicos legítimos. Lo que habla de sumar
+ * personas es la frase ("staff augmentation", "aumento de staff"). El español
+ * no tiene un término único para esa práctica y `aumento` suelto daría falsos
+ * positivos ("aumento de precios"), así que la señal vuelve a ser la secuencia.
+ *
+ * Los tokens llegan normalizados, en minúsculas y sin palabras vacías, por eso
+ * "aumento de staff" se compara como `["aumento", "staff"]`. La frase inglesa
+ * se lista en los dos órdenes posibles ("staff augmentation", "augmentation of
+ * staff") para no depender del orden.
+ */
+const SENALES_TALENT_FRASES: string[][] = [
+  ["staff", "augmentation"],
+  ["augmentation", "staff"],
+  ["aumento", "staff"],
+  ["aumento", "plantilla"],
+];
+
+/**
  * Señales ambiguas: también describen acciones comerciales sobre servicios o
  * cosas ("contratar un servicio", "seleccionar un ERP", "incorporar IA",
  * "onboarding de una herramienta"). Solo cuentan si la descripción además
- * nombra personas (`SUJETOS_PERSONAS`).
+ * nombra personas con un sustantivo inequívoco (`SUJETOS_PERSONAS`); los
+ * colectivos y grupos tienen su propia tabla de verbos.
  *
  * Las conjugaciones se enumeran sobre la palabra completa: `hir` acepta
  * `hire`/`hires`/`hired`/`hiring` y `contrat` acepta `contratar`, `contrata`
@@ -272,6 +304,7 @@ const SENALES_CONTRATACION_AMBIGUAS: RegExp[] = [
   /^contrat(?:a|e|en|o|as|ar|amos|ando|ado|ada|ados|adas|aron|acion|aciones)$/,
   /^seleccion(?:a|e|en|o|as|ar|amos|ando|ado|ada|ados|adas|es)?$/,
   /^perfil(?:es)?$/,
+  /^profiles?$/,
   /^hir(?:e|es|ed|ing)$/,
   /^screen(?:s|ed|ing)?$/,
   /^entrevist\w*$/,
@@ -284,14 +317,27 @@ const SENALES_CONTRATACION_AMBIGUAS: RegExp[] = [
 const SENALES_BUSQUEDA: RegExp[] = [/^busc\w*$/, /^busq\w*$/, /^search\w*$/];
 
 /**
- * Sustantivos que indican que la búsqueda es de personas y no de cosas. Se
- * comparan por palabra completa con plural simple o en `-es`
- * (`developer`/`developers`, `perfil`/`perfiles`), no por prefijo suelto:
+ * Nivel 1 — sustantivos de persona inequívocos: nombran a alguien a quien se
+ * contrata, así que habilitan la línea talent por sí solos o junto con
+ * cualquier señal ambigua.
+ *
+ * Se comparan por palabra completa con plural simple o en `-es`
+ * (`developer`/`developers`, `candidato`/`candidatos`), no por prefijo suelto:
  * `dev` no debe habilitar `devoluciones` ni `ingenier` a `ingeniería`.
+ *
+ * Fuera de la lista, a propósito:
+ * - `perfil`/`profile`: describen la ficha de una persona o de una empresa, no
+ *   a una persona a contratar. Quedan solo como señal ambigua
+ *   (`SENALES_CONTRATACION_AMBIGUAS`): "Quiero actualizar mi perfil de usuario"
+ *   no pide personal; "Busco perfiles de ingenieros" habilita por `ingenieros`.
+ * - `staff` y `personal`: son colectivos y sueltos no dicen que se busquen
+ *   personas; viven en `COLECTIVOS_CON_VERBO` y piden el verbo en el token
+ *   inmediatamente anterior.
+ * - `equipo`/`team`: un equipo existente es el destinatario del pedido
+ *   ("incorporar IA a mi equipo de ventas"), no personal a contratar; viven en
+ *   `GRUPOS_PERSONAS` y solo habilitan con verbo de contratación cercano.
  */
 const SUJETOS_PERSONAS = [
-  "perfil",
-  "profil",
   "desarrollador",
   "desarrolladora",
   "developer",
@@ -305,16 +351,94 @@ const SUJETOS_PERSONAS = [
   "persona",
   "gente",
   "people",
-  "equipo",
-  "team",
-  "staff",
   "empleado",
   "empleada",
   "employee",
   "programador",
   "programadora",
   "programmer",
-  "personal",
+];
+
+/**
+ * Nivel 2a — verbos que convierten `staff` en un pedido de personas. Solo
+ * cuentan en el token inmediatamente anterior al colectivo, nunca en cualquier
+ * posición del texto: "Quiero sumar IA a mi staff de soporte" no pide personas.
+ *
+ * `necesit*`, `need` y `requer*`/`require*` están porque así se enuncia un
+ * pedido real de personal ("Necesito staff para el proyecto"), aunque no sean
+ * verbos de contratación.
+ *
+ * Las formas de `contrat*` se acotan a mano: `contrato` y `contratos` son
+ * sustantivos ("el contrato de mi personal"), no contrataciones.
+ */
+const VERBOS_STAFF: RegExp[] = [
+  /^contrat(?!o$|os$)\w*$/, // contratar, contratamos, contratación; no contrato/contratos
+  /^hir\w*$/, // hire, hires, hired, hiring
+  /^suma\w*$/, // sumar, suma, sumamos, sumando
+  /^add(?:s|ed|ing)?$/, // add, adds, added, adding
+  /^busc\w*$/, // buscar, busco, buscamos
+  /^busq\w*$/, // búsqueda, búsquedas
+  /^search\w*$/, // search, searching, searched
+  /^necesit\w*$/, // necesito, necesitamos, necesidad
+  /^need(?:s|ed)?$/, // need, needs, needed
+  /^requer\w*$/, // requerimos, requerir, requerimiento
+  /^require(?:s|d)?$/, // require, requires, required
+];
+
+/**
+ * Nivel 2a — verbos que convierten `personal` en un pedido de personas, también
+ * solo en el token inmediatamente anterior. La lista es más corta a propósito:
+ * `personal` es homógrafo del adjetivo ("hosting personal", "personal
+ * trainer", "personal data"), así que `add`, `busc*`, `search*` y `necesit*` no
+ * habilitan nada ("Add a personal note to each invoice", "We are searching for
+ * a personal trainer"); solo lo hacen sumar o contratar gente.
+ *
+ * Límite conocido y aceptado: sin verbo pegado, "Necesito personal capacitado
+ * en IA" queda sin talent.
+ */
+const VERBOS_PERSONAL: RegExp[] = [
+  /^contrat(?!o$|os$)\w*$/, // contratar, contratamos; no contrato/contratos
+  /^hir\w*$/, // hire, hires, hired, hiring
+  /^suma\w*$/, // sumar, suma, sumamos, sumando
+];
+
+/**
+ * Nivel 2a — colectivos de personas y los verbos que los habilitan. Sueltos no
+ * alcanzan ("datos personales") y tampoco alcanzan con el verbo en cualquier
+ * lugar del texto: la regla es de adyacencia sobre la secuencia normalizada de
+ * la descripción, la misma que usan las frases de `SENALES_TALENT_FRASES` (ver
+ * `objetivosConVerbo`).
+ *
+ * Match EXACTO de la palabra, sin plural: `personal` + `es` da `personales`, el
+ * adjetivo de "datos personales", que no es el colectivo de gente.
+ */
+const COLECTIVOS_CON_VERBO = [
+  { colectivo: "staff", verbos: VERBOS_STAFF },
+  { colectivo: "personal", verbos: VERBOS_PERSONAL },
+];
+
+/**
+ * Nivel 2b — grupos. Un equipo puede ser el destinatario del pedido, así que
+ * habilitan solo con verbo de contratación (`VERBOS_CONTRATAR_GRUPO`) a lo sumo
+ * tres tokens antes: nunca con `incorporar`, `sumar`, `add` ni `onboarding`
+ * ("Quiero incorporar IA a mi equipo de ventas", "I want to add AI to my sales
+ * team", "onboarding de una herramienta para mi equipo"). Aceptan singular o
+ * plural simple.
+ */
+const GRUPOS_PERSONAS = ["equipo", "team"];
+
+/**
+ * Verbos que habilitan un grupo (`equipo`/`team`) dentro de una ventana de tres
+ * tokens: "hire a dedicated development team" cuenta, un verbo a media frase
+ * del grupo no. Sumar, incorporar o agregar algo a un equipo existente no pide
+ * personas.
+ *
+ * `contrato` y `contratos` son sustantivos: "Necesito el contrato para mi
+ * equipo de ventas" no contrata a nadie.
+ */
+const VERBOS_CONTRATAR_GRUPO: RegExp[] = [
+  /^contrat(?!o$|os$)\w*$/, // contratar, contratamos, contratación; no contrato/contratos
+  /^hir\w*$/, // hire, hires, hired, hiring
 ];
 
 /** Señales que además habilitan el servicio de onboarding. */
@@ -349,10 +473,50 @@ function esSujetoPersona(token: string): boolean {
   );
 }
 
+/** Grupo de personas: singular o plural simple (`equipo`/`equipos`). */
+function esGrupoPersona(token: string): boolean {
+  return GRUPOS_PERSONAS.some(
+    (grupo) => token === grupo || token === `${grupo}s`,
+  );
+}
+
+/**
+ * Colectivo o grupo que cumple la regla de vecindad, junto con el verbo que lo
+ * habilita. Se exige el orden: el verbo tiene que aparecer dentro de `ventana`
+ * tokens hacia atrás del objetivo, nunca en cualquier posición del texto.
+ */
+function objetivosConVerbo(
+  tokens: string[],
+  esObjetivo: (token: string) => boolean,
+  verbos: RegExp[],
+  ventana: number,
+): string[] {
+  const coincidencias: string[] = [];
+
+  tokens.forEach((token, indice) => {
+    if (!esObjetivo(token)) return;
+
+    const desde = Math.max(0, indice - ventana);
+    for (let anterior = indice - 1; anterior >= desde; anterior -= 1) {
+      if (verbos.some((patron) => patron.test(tokens[anterior]))) {
+        coincidencias.push(token, tokens[anterior]);
+        return;
+      }
+    }
+  });
+
+  return coincidencias;
+}
+
 function detectarSenalesTalent(descripcion: string): SenalesTalent {
   const tokens = terminos(descripcion);
 
-  const directas = palabrasQueCoinciden(tokens, SENALES_TALENT_DIRECTAS);
+  const directas = [
+    ...palabrasQueCoinciden(tokens, SENALES_TALENT_DIRECTAS),
+    ...SENALES_TALENT_FRASES.flatMap((frase) =>
+      secuenciaContenida(frase, tokens) ? [frase.join(" ")] : [],
+    ),
+  ];
   const ambiguas = palabrasQueCoinciden(tokens, SENALES_CONTRATACION_AMBIGUAS);
   const personas = [...new Set(tokens.filter(esSujetoPersona))];
 
@@ -367,7 +531,29 @@ function detectarSenalesTalent(descripcion: string): SenalesTalent {
         ]
       : [];
 
-  const senales = [...new Set([...directas, ...contextuales])];
+  // Colectivos y grupos no alcanzan sueltos ni con el verbo en cualquier
+  // posición del texto: el verbo tiene que estar en su vecindad inmediata. Por
+  // eso esta comparación usa una secuencia que conserva esos verbos aunque
+  // `PALABRAS_VACIAS` los descarte ("Necesito staff para el proyecto").
+  const tokensVecindad = terminosConVerbos(descripcion);
+  const colectivos = COLECTIVOS_CON_VERBO.flatMap(({ colectivo, verbos }) =>
+    objetivosConVerbo(
+      tokensVecindad,
+      (token) => token === colectivo,
+      verbos,
+      1,
+    ),
+  );
+  const grupos = objetivosConVerbo(
+    tokensVecindad,
+    esGrupoPersona,
+    VERBOS_CONTRATAR_GRUPO,
+    3,
+  );
+
+  const senales = [
+    ...new Set([...directas, ...contextuales, ...colectivos, ...grupos]),
+  ];
 
   return {
     habilitada: senales.length > 0,
@@ -396,6 +582,27 @@ function palabras(value: string): string[] {
 function terminos(value: string): string[] {
   return palabras(value).filter(
     (palabra) => palabra.length >= 2 && !PALABRAS_VACIAS.has(palabra),
+  );
+}
+
+/**
+ * Tokens para las reglas de vecindad: como `terminos`, pero conserva los verbos
+ * de colectivos y grupos que `PALABRAS_VACIAS` descarta (`necesito`, `need`).
+ * Sin ellos, "Necesito staff para el proyecto" perdería el único verbo que
+ * acompaña al colectivo. El resto de las señales sigue mirando `terminos`.
+ */
+function terminosConVerbos(value: string): string[] {
+  const verbosDePersonas = [
+    ...VERBOS_STAFF,
+    ...VERBOS_PERSONAL,
+    ...VERBOS_CONTRATAR_GRUPO,
+  ];
+
+  return palabras(value).filter(
+    (palabra) =>
+      palabra.length >= 2 &&
+      (!PALABRAS_VACIAS.has(palabra) ||
+        verbosDePersonas.some((patron) => patron.test(palabra))),
   );
 }
 
@@ -483,10 +690,6 @@ function contenidoPorRama(locale: McpLocale): Record<ServiceBranch, ServiceConte
   };
 }
 
-function urlServicio(locale: McpLocale, slug: string): string {
-  return `${SITE_URL}/${locale}/services/${slug}`;
-}
-
 /**
  * Devuelve los servicios publicados en el orden del catálogo. El `linea`
  * opcional filtra por rama sin alterar el orden.
@@ -505,7 +708,7 @@ export function listarServicios(
       linea: entrada.branch,
       titulo: contenido.title,
       descripcion: contenido.description,
-      url: urlServicio(locale, entrada.slug),
+      url: serviceUrl(locale, entrada.slug),
     };
   });
 
@@ -527,8 +730,16 @@ export function plataformasSoportadas(
   const consulta = consultaTexto
     ? consultaPlataforma(locale, consultaTexto, plataformas)
     : null;
+  const noVerificadas =
+    consulta && !consulta.listada ? [consulta.plataforma] : [];
 
-  return { locale, plataformas, consulta, contacto: contacto() };
+  return {
+    locale,
+    plataformas,
+    consulta,
+    ...(noVerificadas.length > 0 ? { no_verificadas: noVerificadas } : {}),
+    contacto: contacto(),
+  };
 }
 
 function consultaPlataforma(
@@ -621,7 +832,7 @@ function serviciosRelevantes(
         linea: catalogo.branch,
         titulo: contenido.title,
         descripcion: contenido.description,
-        url: urlServicio(locale, catalogo.slug),
+        url: serviceUrl(locale, catalogo.slug),
         coincidencias,
       } satisfies ServicioRelevante,
     };

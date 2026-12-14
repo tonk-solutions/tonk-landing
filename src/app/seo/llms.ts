@@ -8,10 +8,11 @@
  * blockquote, secciones H2 con enlaces) y el locale canónico es el por defecto.
  */
 
-import { COMPANY_LINKEDIN_URL, CONTACT_PHONE, SITE_NAME, SITE_URL, WHATSAPP_URL } from "../constants";
+import { COMPANY_LINKEDIN_URL, CONTACT_PHONE, MCP_URL, SITE_NAME, SITE_URL, WHATSAPP_URL } from "../constants";
 import {
   SERVICES_CATALOG,
   pickServiceContent,
+  serviceUrl,
   type ServiceBranch,
   type ServiceContent,
 } from "../services/catalog";
@@ -58,6 +59,30 @@ export interface LlmsPillar {
   description: string;
 }
 
+/** Una herramienta MCP con la línea con la que se publica en los artefactos. */
+export interface LlmsMcpTool {
+  name: string;
+  line: string;
+}
+
+/**
+ * Sección MCP de los dos artefactos. Los datos son los del endpoint real
+ * (`src/app/mcp/server.ts`); el copy vive en `messages` como el resto, y el
+ * nombre de cada herramienta está cruzado con `tools/list` en
+ * `src/app/mcp/__tests__/handler.test.ts` para que un rename no pase inadvertido.
+ */
+export interface LlmsMcp {
+  heading: string;
+  endpointLabel: string;
+  transportLabel: string;
+  transport: string;
+  accessLabel: string;
+  access: string;
+  toolsLabel: string;
+  tools: LlmsMcpTool[];
+  note: string;
+}
+
 export interface LlmsCopy {
   languageNote: string;
   intro: string;
@@ -67,6 +92,7 @@ export interface LlmsCopy {
   integrationsLabel: string;
   servicesHeading: string;
   projectsHeading: string;
+  mcp: LlmsMcp;
   contactHeading: string;
   linksHeading: string;
   emailLabel: string;
@@ -101,6 +127,8 @@ export interface LlmsCriterio {
 export interface LlmsInput {
   siteName: string;
   siteUrl: string;
+  /** URL canónica del endpoint MCP, derivada de `SITE_URL` en `constants`. */
+  mcpUrl: string;
   contactEmail: string;
   contactPhone: string;
   whatsappUrl: string;
@@ -204,7 +232,7 @@ export function buildLlmsInput(messages: LlmsMessages): LlmsInput {
     return {
       title: content.title,
       description: content.description,
-      url: `${SITE_URL}/${LLMS_LOCALE}/services/${entry.slug}`,
+      url: serviceUrl(LLMS_LOCALE, entry.slug),
     };
   });
 
@@ -213,6 +241,7 @@ export function buildLlmsInput(messages: LlmsMessages): LlmsInput {
   return {
     siteName: SITE_NAME,
     siteUrl: SITE_URL,
+    mcpUrl: MCP_URL,
     contactEmail: contact.email,
     contactPhone: contact.phone,
     whatsappUrl: WHATSAPP_URL,
@@ -259,6 +288,22 @@ function joinList(items: string[]): string {
   return items.map((item) => `- ${item}`).join("\n");
 }
 
+/**
+ * Bloque de la sección MCP: endpoint, transporte, alcance de solo lectura y las
+ * tres herramientas con una línea cada una. Lo comparten `/llms.txt` y
+ * `/llms-full.txt` para que no puedan publicar datos distintos del endpoint.
+ */
+function mcpLines(mcp: LlmsMcp, mcpUrl: string): string[] {
+  return [
+    `- ${mcp.endpointLabel}: ${mcpUrl}`,
+    `- ${mcp.transportLabel}: ${mcp.transport}`,
+    `- ${mcp.accessLabel}: ${mcp.access}`,
+    `- ${mcp.toolsLabel}: ${mcp.tools.map((herramienta) => herramienta.name).join(", ")}`,
+    ...mcp.tools.map((herramienta) => `  - ${herramienta.name}: ${herramienta.line}`),
+    `- ${mcp.note}`,
+  ];
+}
+
 export function buildLlmsTxt(input: LlmsInput): string {
   const foundersList = [
     `- ${input.copy.companyLinkedinLabel}: ${input.companyLinkedinUrl}`,
@@ -297,6 +342,10 @@ ${servicesList}
 ## ${input.copy.projectsHeading}
 
 ${projectsBlock}
+
+## ${input.copy.mcp.heading}
+
+${mcpLines(input.copy.mcp, input.mcpUrl).join("\n")}
 
 ## ${input.copy.contactHeading}
 
@@ -393,6 +442,10 @@ export function buildLlmsFullTxt(input: LlmsInput): string {
       ...(founder.linkedin ? [founder.linkedin, ""] : []),
     ]),
     `**${input.copy.companyLinkedinLabel}:** ${input.companyLinkedinUrl}`,
+    "",
+    `## ${copy.mcp.heading}`,
+    "",
+    ...mcpLines(copy.mcp, input.mcpUrl),
     "",
     `## ${copy.contactHeading}`,
     "",

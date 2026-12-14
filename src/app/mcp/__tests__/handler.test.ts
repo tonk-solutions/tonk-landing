@@ -7,9 +7,14 @@
  * herramientas de solo lectura y las guardas HTTP antes del handler.
  */
 
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { WHATSAPP_URL } from "../../constants";
+import { MCP_PATH, MCP_URL, WHATSAPP_URL } from "../../constants";
+// La función de Netlify vive en un `.mts`; se importa como `.mjs` porque es el
+// especificador que TypeScript resuelve a `.mts` con `moduleResolution:
+// "bundler"` sin habilitar `allowImportingTsExtensions`, y que Vite resuelve en
+// vitest. Así el test verifica la función real, no una copia de su código.
+import mcpFunction, { config } from "../../../../netlify/functions/mcp.mjs";
+import messages from "../../../../messages/es.json";
 import { MCP_MAX_BODY_BYTES, fetchMcp } from "../server";
 import type {
   EstimarAlcanceResultado,
@@ -17,28 +22,18 @@ import type {
   PlataformasSoportadasResultado,
 } from "../tools";
 
-const URL_MCP = "https://tonksolutions.com.ar/mcp";
+const URL_MCP = MCP_URL;
 const CABECERAS_JSON = {
   "content-type": "application/json",
   accept: "application/json, text/event-stream",
 };
-
-/**
- * La función de Netlify vive en un `.mts` que el `tsconfig` del repo no puede
- * importar sin cambiar la configuración global, y no se cambia la
- * configuración por un test. Su declaración (path público y cableado al
- * handler que se prueba acá) se verifica leyendo el archivo.
- */
-const FUNCION_MCP = new URL(
-  "../../../../netlify/functions/mcp.mts",
-  import.meta.url,
-);
 
 interface RespuestaJsonRpc {
   jsonrpc: string;
   id: number;
   result?: {
     protocolVersion?: string;
+    serverInfo?: { name?: string; version?: string };
     tools?: Array<{
       name: string;
       annotations?: {
@@ -108,11 +103,32 @@ async function llamarHerramienta(
 }
 
 describe("endpoint MCP", () => {
-  it("se monta en /mcp", () => {
-    const fuente = readFileSync(FUNCION_MCP, "utf8");
+  it("se monta en /mcp", async () => {
+    // Netlify extrae `config` por análisis estático: el literal del módulo y la
+    // constante compartida podrían separarse sin que nada falle en runtime.
+    expect(config.path).toBe("/mcp");
+    expect(config.path).toBe(MCP_PATH);
 
-    expect(fuente).toMatch(/path:\s*["']\/mcp["']/);
-    expect(fuente).toMatch(/\bfetchMcp\b/);
+    const response = await mcpFunction(
+      solicitud({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-11-25",
+          capabilities: {},
+          clientInfo: { name: "tonk-test", version: "1.0.0" },
+        },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const cuerpo = await decodificar(response);
+    expect(cuerpo.error).toBeUndefined();
+    expect(cuerpo.result?.serverInfo?.name).toBe("tonk-solutions");
+
+    const get = await mcpFunction(new Request(URL_MCP, { method: "GET" }));
+    expect(get.status).toBe(405);
   });
 
   it.each(["2025-11-25", "2025-06-18"])(
@@ -163,6 +179,24 @@ describe("endpoint MCP", () => {
     }
   });
 
+  it("publica las mismas herramientas que el copy de /llms.txt", async () => {
+    const response = await fetchMcp(
+      solicitud({ jsonrpc: "2.0", id: 12, method: "tools/list" }),
+    );
+
+    expect(response.status).toBe(200);
+    const cuerpo = await decodificar(response);
+    const nombres = (cuerpo.result?.tools ?? [])
+      .map((herramienta) => herramienta.name)
+      .sort();
+
+    // El copy de la sección MCP en messages es texto propio; este cruce evita
+    // que un rename en el endpoint deje a /llms.txt publicando un nombre viejo.
+    expect(nombres).toEqual(
+      messages.llms.mcp.tools.map((herramienta) => herramienta.name).sort(),
+    );
+  });
+
   it("ejecuta listar_servicios", async () => {
     const { datos, structured } = await llamarHerramienta("listar_servicios", {
       locale: "en",
@@ -178,13 +212,16 @@ describe("endpoint MCP", () => {
   });
 
   it("ejecuta plataformas_soportadas y no inventa soporte para SAP", async () => {
-    const { datos } = await llamarHerramienta("plataformas_soportadas", {
-      plataforma: "SAP",
-    });
+    const { datos, structured } = await llamarHerramienta(
+      "plataformas_soportadas",
+      { plataforma: "SAP" },
+    );
     const resultado = datos as PlataformasSoportadasResultado;
 
     expect(resultado.consulta?.listada).toBe(false);
     expect(resultado.consulta?.mensaje).toMatch(/no está en la lista/);
+    expect(resultado.no_verificadas).toEqual(["SAP"]);
+    expect(structured?.no_verificadas).toEqual(["SAP"]);
     expect(resultado.contacto.whatsapp).toBe(WHATSAPP_URL);
   });
 
@@ -298,5 +335,195 @@ describe("endpoint MCP", () => {
     );
 
     expect(response.status).toBe(403);
+  });
+});
+
+/**
+ * Validación de `Origin` (spec MCP Streamable HTTP 2025-11-25: el servidor
+ * MUST validar `Origin` para frenar DNS rebinding).
+ *
+ * El SDK compara solo el hostname (`new URL(origin).hostname` contra la
+ * allowlist), así que un subdominio no listado, un dominio que solo contiene el
+ * nombre del proveedor o un puerto distinto no pasan. Un Origin presente pero
+ * imposible de parsear —incluido el literal `null` que manda un iframe con
+ * sandbox— también se rechaza. Sin Origin el SDK deja pasar: los clientes que no
+ * son navegadores no lo mandan, y los conectores remotos de Claude, ChatGPT y
+ * Cursor hablan servidor a servidor.
+ */
+describe("validación de Origin", () => {
+  function initialize(origin?: string) {
+    return solicitud(
+      {
+        jsonrpc: "2.0",
+        id: 7,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-11-25",
+          capabilities: {},
+          clientInfo: { name: "tonk-test", version: "1.0.0" },
+        },
+      },
+      origin === undefined ? {} : { origin },
+    );
+  }
+
+  function origenRechazado(cuerpo: RespuestaJsonRpc, mensaje: RegExp) {
+    expect(cuerpo.jsonrpc).toBe("2.0");
+    expect(cuerpo.id).toBeNull();
+    expect(cuerpo.error?.code).toBe(-32000);
+    expect(cuerpo.error?.message).toMatch(mensaje);
+  }
+
+  it("acepta un initialize sin Origin", async () => {
+    const request = initialize();
+    expect(request.headers.get("origin")).toBeNull();
+
+    const response = await fetchMcp(request);
+
+    expect(response.status).toBe(200);
+    const cuerpo = await decodificar(response);
+    expect(cuerpo.error).toBeUndefined();
+    expect(cuerpo.result?.serverInfo?.name).toBe("tonk-solutions");
+  });
+
+  it.each([
+    ["sitio de producción", "https://tonksolutions.com.ar"],
+    ["www del sitio", "https://www.tonksolutions.com.ar"],
+    ["localhost con puerto", "http://localhost:3000"],
+    ["127.0.0.1 con puerto", "http://127.0.0.1:8888"],
+    ["IPv6 de loopback", "http://[::1]:6274"],
+    ["Claude web", "https://claude.ai"],
+    ["Claude web con www", "https://www.claude.ai"],
+    ["Claude dominio principal", "https://claude.com"],
+    ["ChatGPT", "https://chatgpt.com"],
+    ["ChatGPT heredado", "https://chat.openai.com"],
+    ["Cursor", "https://cursor.com"],
+    // El SDK compara hostname, no esquema: cualquier esquema con un hostname
+    // permitido pasa. No es un agujero real (un navegador no manda un Origin
+    // `ftp://` en un fetch a https), pero queda fijado para que un cambio de
+    // SDK se note.
+    ["un esquema no web con hostname permitido", "ftp://claude.ai"],
+  ])("acepta el Origin del %s en initialize", async (_caso, origin) => {
+    const response = await fetchMcp(initialize(origin));
+
+    expect(response.status).toBe(200);
+    const cuerpo = await decodificar(response);
+    expect(cuerpo.error).toBeUndefined();
+    expect(cuerpo.result?.protocolVersion).toBe("2025-11-25");
+  });
+
+  it.each([
+    ["un dominio cualquiera", "https://evil.example"],
+    ["un subdominio que arranca con un proveedor permitido", "https://claude.ai.evil.example"],
+    ["el dominio propio usado como subdominio", "http://tonksolutions.com.ar.evil.example"],
+    ["un dominio que solo contiene el nombre del proveedor", "https://notclaude.ai"],
+  ])("rechaza con 403 %s", async (_caso, origin) => {
+    const response = await fetchMcp(
+      solicitud({ jsonrpc: "2.0", id: 8, method: "tools/list" }, { origin }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    origenRechazado(await decodificar(response), /^Invalid Origin/);
+  });
+
+  it("rechaza el Origin `null` de un iframe con sandbox", async () => {
+    const response = await fetchMcp(
+      solicitud({ jsonrpc: "2.0", id: 9, method: "tools/list" }, { origin: "null" }),
+    );
+
+    // `null` es un Origin de navegador (contexto opaco), no un cliente sin
+    // Origin: se rechaza con el error de Origin inválido del SDK.
+    expect(response.status).toBe(403);
+    origenRechazado(await decodificar(response), /^Invalid Origin header/);
+  });
+});
+
+/**
+ * Recorrido de cliente sobre HTTP con un `fetch` inyectado que enruta a
+ * `fetchMcp`: initialize → notifications/initialized → tools/list.
+ *
+ * El cliente oficial del SDK (`@modelcontextprotocol/client`) no está instalado
+ * en este repo —solo `@modelcontextprotocol/server` y
+ * `@modelcontextprotocol/core`, que trae esquemas Zod— y no se agregan
+ * dependencias para un test, así que este helper hace el mismo recorrido
+ * JSON-RPC a mano. Cuando el paquete oficial esté disponible, este bloque se
+ * reemplaza por `Client` + `StreamableHTTPClientTransport` sin tocar el endpoint.
+ */
+interface PasoCliente {
+  status: number;
+  cuerpo: RespuestaJsonRpc;
+}
+
+async function recorrerConCliente(
+  fetchInyectado: (url: string, init: RequestInit) => Promise<Response>,
+  cabeceras: Record<string, string> = {},
+) {
+  const enviar = async (cuerpo: unknown): Promise<PasoCliente> => {
+    const response = await fetchInyectado(URL_MCP, {
+      method: "POST",
+      headers: { ...CABECERAS_JSON, ...cabeceras },
+      body: JSON.stringify(cuerpo),
+    });
+
+    return { status: response.status, cuerpo: await decodificar(response) };
+  };
+
+  const initialize = await enviar({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "tonk-cliente", version: "1.0.0" },
+    },
+  });
+
+  // Notificación del handshake: no lleva id ni respuesta JSON-RPC.
+  const notificacion = await fetchInyectado(URL_MCP, {
+    method: "POST",
+    headers: { ...CABECERAS_JSON, ...cabeceras },
+    body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+  });
+
+  const herramientas = await enviar({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+
+  return { initialize, notificacion, herramientas };
+}
+
+describe("cliente MCP contra fetchMcp", () => {
+  const fetchInyectado = (url: string, init: RequestInit) =>
+    fetchMcp(new Request(url, init));
+
+  it.each([
+    ["sin Origin", {}],
+    ["con Origin propio de un cliente conocido", { origin: "https://claude.ai" }],
+    ["con Origin del sitio", { origin: "https://tonksolutions.com.ar" }],
+  ])("completa el handshake y lista las herramientas %s", async (_caso, cabeceras) => {
+    const { initialize, notificacion, herramientas } = await recorrerConCliente(
+      fetchInyectado,
+      cabeceras,
+    );
+
+    expect(initialize.status).toBe(200);
+    expect(initialize.cuerpo.error).toBeUndefined();
+    expect(initialize.cuerpo.result?.serverInfo?.name).toBe("tonk-solutions");
+    expect(notificacion.status).toBeLessThan(300);
+
+    expect(herramientas.status).toBe(200);
+    expect(herramientas.cuerpo.error).toBeUndefined();
+    expect(
+      herramientas.cuerpo.result?.tools?.map((herramienta) => herramienta.name).sort(),
+    ).toEqual(["estimar_alcance", "listar_servicios", "plataformas_soportadas"]);
+  });
+
+  it("recibe el 403 del endpoint cuando manda un Origin ajeno", async () => {
+    const { initialize } = await recorrerConCliente(fetchInyectado, {
+      origin: "https://evil.example",
+    });
+
+    expect(initialize.status).toBe(403);
+    expect(initialize.cuerpo.error?.message).toMatch(/^Invalid Origin/);
   });
 });

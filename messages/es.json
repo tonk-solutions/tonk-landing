@@ -343,7 +343,31 @@
     ],
     "homeEs": "Home en español",
     "homeEn": "Home en inglés",
-    "companyLinkedinLabel": "LinkedIn de la empresa"
+    "companyLinkedinLabel": "LinkedIn de la empresa",
+    "mcp": {
+      "heading": "MCP",
+      "endpointLabel": "Endpoint",
+      "transportLabel": "Transporte",
+      "transport": "Streamable HTTP",
+      "accessLabel": "Acceso",
+      "access": "Endpoint público de solo lectura, sin autenticación. Solo acepta POST; GET y DELETE devuelven 405.",
+      "toolsLabel": "Herramientas",
+      "tools": [
+        {
+          "name": "listar_servicios",
+          "line": "Lista los servicios publicados con slug, línea (craft o talent), título, descripción y URL de detalle."
+        },
+        {
+          "name": "plataformas_soportadas",
+          "line": "Devuelve las plataformas publicadas con las que integra Tonk Solutions e indica si una plataforma consultada figura en la lista."
+        },
+        {
+          "name": "estimar_alcance",
+          "line": "Estimación orientativa y determinista del alcance a partir de una descripción y de las plataformas declaradas."
+        }
+      ],
+      "note": "Las respuestas derivan al contacto por WhatsApp. No son un presupuesto ni un plazo."
+    }
   },
   "landing": {
     "enterpriseIntegrations": {
