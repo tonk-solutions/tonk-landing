@@ -3,6 +3,39 @@
 Reglas del repositorio para agentes y contribuciones. Aplican a todo el árbol, en
 cualquier rama.
 
+## Modelo de ramas
+
+**Regla.** `main` es la rama de producción y solo recibe merges desde
+`development` mediante PR. `development` es la rama de integración: toda rama de
+trabajo (`feature/*`, `fix/*`, `chore/*`, etc.) se crea desde `development` y
+vuelve a `development` mediante PR.
+
+Excepciones permitidas para mergear a `main` desde una rama que no sea
+`development`:
+
+- **Hotfix**: rama `hotfix/*` o PR con label `hotfix`, para corregir una falla
+  urgente de producción.
+- **Seguridad**: rama `security/*` o PR con label `security`, para resolver un
+  problema de seguridad.
+
+Después de mergear un hotfix o un fix de seguridad a `main`, se integra también
+en `development` para que no se pierda en el próximo release.
+
+Flujo normal de trabajo:
+
+```bash
+git switch development
+git pull --ff-only
+git switch -c feature/mi-cambio
+```
+
+La regla se hace cumplir en GitHub: el workflow
+`.github/workflows/branch-policy.yml` corre en cada PR hacia `main` y su job
+`branch-policy` falla si la rama de origen no es `development` ni una excepción
+(`hotfix/*`, `security/*`, o labels `hotfix`/`security`). El ruleset
+`main-branch-policy` exige PR, bloquea push directo, force-push y borrado de
+`main`, y exige el check `branch-policy`.
+
 ## Autoría de commits y PRs hacia `main`
 
 **Regla.** Todo lo que llega a `main` va a nombre de Rodrigo Hernandez, y los PRs

@@ -1,0 +1,44 @@
+name: Branch policy
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  branch-policy:
+    runs-on: ubuntu-latest
+    env:
+      HEAD_REF: ${{ github.head_ref }}
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      BASE_REPO: ${{ github.repository }}
+      LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+    steps:
+      - name: Validate source branch for main
+        run: |
+          if [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::PRs into main must come from this repository."
+            exit 1
+          fi
+
+          case "$HEAD_REF" in
+            development|hotfix/*|security/*)
+              echo "Origen permitido: $HEAD_REF"
+              exit 0
+              ;;
+          esac
+
+          case ",$LABELS," in
+            *,hotfix,*|*,security,*)
+              echo "Excepción por label permitida para $HEAD_REF"
+              exit 0
+              ;;
+          esac
+
+          echo "::error::Only development may merge into main."
+          echo "::error::Exempt: hotfix/*, security/* or hotfix/security label."
+          echo "::error::Source branch: $HEAD_REF"
+          exit 1
