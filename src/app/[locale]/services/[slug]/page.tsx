@@ -3,16 +3,22 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Box, Container, Flex, Heading, Text, Link as ChakraLink, Button } from "@chakra-ui/react";
 import { ArrowLeft, MessageCircle, Code, Cloud, FileText, BrainCircuit, Users, Sparkles, UserCheck } from "lucide-react";
-import Header from "../../components/Header";
-import Footer from "../../components/Footer";
+import { Header } from "../../components/site/Header";
+import { Footer } from "../../components/site/Footer";
 import EnterpriseIntegrationsLanding from "./EnterpriseIntegrationsLanding";
+import DigitalProductLanding from "./DigitalProductLanding";
 import { Link as LocaleLink, routing } from "@/i18n/routing";
 import { resolveRequestLocale } from "@/i18n/requestLocale";
-import { SITE_NAME, SITE_URL, WHATSAPP_URL } from "@/app/constants";
+import { SITE_NAME, WHATSAPP_URL } from "@/app/constants";
+import { buildServicePageGraph } from "@/app/seo/structuredData";
+import { StructuredData } from "@/app/seo/StructuredData";
+import { buildLanguageAlternates } from "@/app/seo/alternates";
+import { buildOpenGraph, buildTwitter } from "@/app/seo/openGraph";
 import {
   getServiceEntry,
   getServiceSlugs,
   pickServiceContent,
+  serviceUrl,
   type ServiceContent,
 } from "@/app/services/catalog";
 
@@ -33,6 +39,7 @@ interface ServicePageParams {
 
 /** Slug whose page renders the dedicated conversion landing instead of the minimal layout. */
 const ENTERPRISE_INTEGRATIONS_SLUG = "enterprise-integrations";
+const DIGITAL_PRODUCT_SLUG = "digital-product-development";
 
 export function generateStaticParams() {
   return routing.locales.flatMap((locale) =>
@@ -55,6 +62,34 @@ async function resolveServiceContent(locale: string, slug: string) {
   return { entry, content: pickServiceContent(servicesByBranch, entry) };
 }
 
+/**
+ * Título y descripción SEO del detalle. La landing de integraciones enterprise
+ * tiene copy propio, así que la metadata y el JSON-LD leen de la misma fuente y
+ * no se pueden desincronizar.
+ */
+async function resolveServiceSeo(locale: string, slug: string, content: ServiceContent) {
+  const landingNamespace =
+    slug === ENTERPRISE_INTEGRATIONS_SLUG
+      ? "landing.enterpriseIntegrations.meta"
+      : slug === DIGITAL_PRODUCT_SLUG
+        ? "landing.digitalProductDevelopment.meta"
+        : null;
+
+  if (!landingNamespace) {
+    return { title: content.title, description: content.description };
+  }
+
+  const tLandingMeta = await getTranslations({
+    locale,
+    namespace: landingNamespace,
+  });
+
+  return {
+    title: tLandingMeta("title"),
+    description: tLandingMeta("description"),
+  };
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -69,38 +104,24 @@ export async function generateMetadata({
   }
 
   const { content } = resolved;
-  const canonical = `${SITE_URL}/${locale}/services/${slug}`;
-
-  let title = content.title;
-  let description = content.description;
-
-  if (slug === ENTERPRISE_INTEGRATIONS_SLUG) {
-    const tLandingMeta = await getTranslations({
-      locale,
-      namespace: "landing.enterpriseIntegrations.meta",
-    });
-    title = tLandingMeta("title");
-    description = tLandingMeta("description");
-  }
+  const canonical = serviceUrl(locale, slug);
+  const { title, description } = await resolveServiceSeo(locale, slug, content);
 
   return {
     title,
     description,
     alternates: {
       canonical,
-      languages: {
-        es: `${SITE_URL}/es/services/${slug}`,
-        en: `${SITE_URL}/en/services/${slug}`,
-        "x-default": `${SITE_URL}/es/services/${slug}`,
-      },
+      languages: buildLanguageAlternates(`/services/${slug}`),
     },
-    openGraph: {
-      type: "website",
+    openGraph: buildOpenGraph({
+      locale,
       url: canonical,
-      siteName: SITE_NAME,
       title,
       description,
-    },
+      imageAlt: title,
+    }),
+    twitter: buildTwitter({ locale, title, description, imageAlt: title }),
   };
 }
 
@@ -118,26 +139,49 @@ export default async function ServicePage({
     notFound();
   }
 
-  if (slug === ENTERPRISE_INTEGRATIONS_SLUG) {
+  const { content } = resolved;
+  const { title, description } = await resolveServiceSeo(locale, slug, content);
+  const tSchema = await getTranslations({ locale, namespace: "schema" });
+  const tServices = await getTranslations({ locale, namespace: "services" });
+
+  const serviceGraph = buildServicePageGraph({
+    locale,
+    slug,
+    pageName: title,
+    pageDescription: description,
+    serviceName: content.title,
+    serviceDescription: content.description,
+    inLanguage: tSchema("inLanguage"),
+    siteName: SITE_NAME,
+    servicesLabel: tServices("label"),
+  });
+
+  if (slug === ENTERPRISE_INTEGRATIONS_SLUG || slug === DIGITAL_PRODUCT_SLUG) {
     return (
       <div style={{ minHeight: "100vh", width: "100%", overflow: "hidden" }}>
         <Header />
-        <main role="main" style={{ width: "100%" }}>
-          <EnterpriseIntegrationsLanding locale={locale} />
+        <main id="main" tabIndex={-1} style={{ width: "100%" }}>
+          <StructuredData id="structured-data-service" data={serviceGraph} />
+          {slug === ENTERPRISE_INTEGRATIONS_SLUG ? (
+            <EnterpriseIntegrationsLanding locale={locale} />
+          ) : (
+            <DigitalProductLanding locale={locale} />
+          )}
         </main>
         <Footer />
       </div>
     );
   }
 
-  const { content } = resolved;
   const tDetail = await getTranslations({ locale, namespace: "services.detail" });
+  const tA11y = await getTranslations({ locale, namespace: "a11y" });
   const ServiceIcon = iconMap[content.icon] || Code;
 
   return (
     <div style={{ minHeight: "100vh", width: "100%", overflow: "hidden" }}>
       <Header />
-      <main role="main" style={{ width: "100%" }}>
+      <main id="main" tabIndex={-1} style={{ width: "100%" }}>
+        <StructuredData id="structured-data-service" data={serviceGraph} />
         <Box
           as="section"
           pt={{ base: 28, md: 36 }}
@@ -148,10 +192,10 @@ export default async function ServicePage({
         >
           <Container maxW="900px" mx="auto">
             <LocaleLink
-              href="/#servicios"
+              href="/#s03"
               style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginBottom: "24px" }}
             >
-              <ArrowLeft size={16} color="#0891b2" />
+              <ArrowLeft size={16} color="#0a7a60" aria-hidden="true" />
               <Text as="span" fontSize="sm" fontWeight="semibold" color="primary.600">
                 {tDetail("backToServices")}
               </Text>
@@ -164,10 +208,10 @@ export default async function ServicePage({
                 borderRadius="xl"
                 justify="center"
                 align="center"
-                background="linear-gradient(135deg, #06b6d4, #2563eb)"
+                bg="primary.500"
                 flexShrink={0}
               >
-                <ServiceIcon size={36} color="#ffffff" />
+                <ServiceIcon size={36} color="#17191c" />
               </Flex>
               <Heading as="h1" fontSize="clamp(1.8rem, 4vw + 1rem, 2.75rem)" color="dark.900" lineHeight="1.2">
                 {content.title}
@@ -195,17 +239,18 @@ export default async function ServicePage({
                 <Button
                   size="lg"
                   bg="primary.500"
-                  color="white"
+                  color="dark.900"
                   borderRadius="full"
                   px={8}
                   fontWeight="semibold"
-                  _hover={{ bg: "primary.600" }}
+                  _hover={{ bg: "primary.400" }}
                 >
                   <Flex align="center" gap={2}>
-                    <MessageCircle size={18} />
+                    <MessageCircle size={18} aria-hidden="true" />
                     <Text>{tDetail("ctaButton")}</Text>
                   </Flex>
                 </Button>
+                <span className="sr-only"> {tA11y("newTabHint")}</span>
               </ChakraLink>
             </Box>
           </Container>

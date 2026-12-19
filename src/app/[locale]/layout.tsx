@@ -1,25 +1,29 @@
 import type { Metadata } from "next";
-import { Syne, DM_Sans } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "../globals.css";
-import { Providers } from "./providers";
-import { SITE_NAME, SITE_URL } from "../constants";
+import { COMPANY_LINKEDIN_URL, SITE_NAME, SITE_URL } from "../constants";
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { routing } from '@/i18n/routing';
 import { resolveRequestLocale } from '@/i18n/requestLocale';
-import { buildStructuredDataGraph } from '../seo/structuredData';
+import { buildStructuredDataGraph, pickFounders } from '../seo/structuredData';
+import { StructuredData } from '../seo/StructuredData';
+import { buildLanguageAlternates } from '../seo/alternates';
+import { buildOpenGraph, buildTwitter } from '../seo/openGraph';
 import type { ServiceContent } from '../services/catalog';
 
-const syne = Syne({
+const geistSans = Geist({
   subsets: ["latin"],
-  variable: "--font-heading",
-  weight: ["500", "600", "700", "800"],
+  variable: "--font-geist-sans",
+  weight: ["400", "500", "600"],
+  display: "swap",
 });
 
-const dmSans = DM_Sans({
+const geistMono = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-body",
-  weight: ["400", "500", "600", "700"],
+  variable: "--font-geist-mono",
+  weight: ["400", "500"],
+  display: "swap",
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -35,11 +39,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const keywords = t.raw('keywords') as string[];
   const ogTitle = t('ogTitle');
   const twitterTitle = t('twitterTitle');
-  const localeMap: Record<string, string> = {
-    es: "es_AR",
-    en: "en_US"
-  };
-  const ogLocale = localeMap[locale] || "es_AR";
+  const ogImageAlt = t('ogImageAlt');
+  const canonical = `${siteUrl}/${locale}`;
 
   return {
     metadataBase: new URL(siteUrl),
@@ -63,25 +64,22 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
         "max-snippet": -1,
       },
     },
-    openGraph: {
-      type: "website",
-      locale: ogLocale,
-      url: `${siteUrl}/${locale}`,
-      siteName,
+    openGraph: buildOpenGraph({
+      locale,
+      url: canonical,
       title: ogTitle,
       description,
-    },
-    twitter: {
-      card: "summary_large_image",
+      imageAlt: ogImageAlt,
+    }),
+    twitter: buildTwitter({
+      locale,
       title: twitterTitle,
       description,
-    },
+      imageAlt: ogImageAlt,
+    }),
     alternates: {
-      canonical: `${siteUrl}/${locale}`,
-      languages: {
-        'es': `${siteUrl}/es`,
-        'en': `${siteUrl}/en`,
-      },
+      canonical,
+      languages: buildLanguageAlternates(""),
     },
     category: "technology",
   };
@@ -101,9 +99,16 @@ export default async function LocaleLayout({
   const locale = resolveRequestLocale((await params).locale);
 
   const messages = await getMessages();
+  // El cliente solo traduce nav y a11y. El catálogo completo no viaja en el HTML
+  // de cada página: ahí iban textos de otras landings que esta vista no muestra.
+  const clientMessages = {
+    nav: messages.nav,
+    a11y: messages.a11y,
+  };
   const tSeo = await getTranslations({ locale, namespace: 'seo' });
   const tSchema = await getTranslations({ locale, namespace: 'schema' });
   const tServices = await getTranslations({ locale, namespace: 'services' });
+  const tTeam = await getTranslations({ locale, namespace: 'team' });
 
   const structuredDataGraph = buildStructuredDataGraph({
     locale,
@@ -113,8 +118,9 @@ export default async function LocaleLayout({
       foundingDate: "2026",
       addressLocality: "Buenos Aires",
       addressCountry: "AR",
-      linkedinUrl: "https://www.linkedin.com/company/tonk-solutions",
+      linkedinUrl: COMPANY_LINKEDIN_URL,
       instagramUrl: "https://www.instagram.com/tonk_solutions",
+      founders: pickFounders(tTeam.raw('members')),
     },
     website: {
       inLanguage: tSchema('inLanguage'),
@@ -133,17 +139,12 @@ export default async function LocaleLayout({
     <html
       lang={locale}
       data-scroll-behavior="smooth"
+      className={`${geistSans.variable} ${geistMono.variable}`}
     >
-      <body className={`${syne.variable} ${dmSans.variable}`}>
-        <script
-          id="structured-data"
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredDataGraph) }}
-        />
-        <NextIntlClientProvider messages={messages}>
-          <Providers>
-            {children}
-          </Providers>
+      <body>
+        <StructuredData id="structured-data" data={structuredDataGraph} />
+        <NextIntlClientProvider messages={clientMessages}>
+          {children}
         </NextIntlClientProvider>
       </body>
     </html>

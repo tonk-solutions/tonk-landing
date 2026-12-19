@@ -1,0 +1,10 @@
+.isotipo {
+  display: block;
+  flex: none;
+}
+
+.lockup {
+  display: block;
+  flex: none;
+  color: var(--fg);
+}
