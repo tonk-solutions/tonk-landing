@@ -4,245 +4,417 @@
   },
   "nav": {
     "services": "Services",
-    "about": "About Us",
+    "process": "How we work",
     "team": "Team",
-    "contact": "Contact"
+    "contact": "Contact",
+    "cta": "Let's talk",
+    "menu": "Menu",
+    "menuClose": "Close",
+    "language": "Language",
+    "skip": "Skip to content"
   },
   "hero": {
-    "subtitle": "Senior software engineering",
-    "title": "Complex enterprise integrations,",
-    "titleHighlight": "no intermediaries.",
-    "description": "We connect the critical systems of your operation: ERPs, third-party APIs, payment gateways and tax authorities such as AFIP and DGI. You talk directly to the engineer who designs and delivers the integration, alongside senior engineers end to end.",
-    "cta": "Let's talk about your integration"
+    "number": "01",
+    "label": "Enterprise integrations",
+    "indexLabel": "Overview",
+    "sheet": "Sheet 01 / 09",
+    "titleLine1": "Complex enterprise integrations,",
+    "titleLine2": "and products built from scratch.",
+    "lede": "We connect what you already run and build what's missing. You talk directly to the engineer.",
+    "ctaPrimary": "Let's talk about your integration",
+    "ctaSecondary": "See how we work",
+    "metaLocation": "Buenos Aires, AR",
+    "metaSenior": "Senior only",
+    "metaLocale": "ES / EN",
+    "diagramOrigin": "Origin",
+    "diagramDestination": "Destination",
+    "diagramTitle": "Fig. 01 — Integration topology",
+    "diagramDesc": "Tonk as the central node connected to e-commerce, legacy ERP, CRM, own API, ARCA and payment gateway.",
+    "diagramCaption": "6 systems · 1 node",
+    "nodeEcommerce": "E-commerce",
+    "nodeErpLegacy": "Legacy ERP",
+    "nodeCrm": "CRM",
+    "nodeOwnApi": "Own API",
+    "nodeArca": "ARCA",
+    "nodePayments": "Payment gateway",
+    "nodeCenter": "Tonk"
   },
-  "about": {
-    "label": "WHO WE ARE",
-    "title": "Strategic partners in software engineering",
-    "description": "We are senior engineers with experience at companies like BBVA, Santander, Accenture, Endava, and Rootstrap. We came together to build something of our own: an agile consultancy where clients talk directly to those who solve the problem.",
-    "valuePoints": [
-      "Real seniority: we come from operating critical systems in production",
-      "We solve everything from complex architectures to custom products",
-      "Clear work process, direct communication, no intermediaries",
-      "We help you find the ideal resource for your project"
-    ],
-    "missionTitle": "Our Mission",
-    "mission": "To be the engineering team our clients need, with the judgment to make good technical decisions, the experience to execute them, and the responsibility to see them through to the end.",
-    "imageAlt": "Tonk Solutions engineering team",
-    "imageTitle": "Engineering with judgment",
-    "imageSubtitle": "From problem to solution.",
-    "pillars": [
-      {
-        "title": "Cloud Native",
-        "description": "Scalable and elastic architectures"
-      },
-      {
-        "title": "Core Banking",
-        "description": "Critical transactional systems"
-      },
-      {
-        "title": "Enterprise Integrations",
-        "description": "Core process integration"
-      },
-      {
-        "title": "Applied AI",
-        "description": "Optimization and knowledge"
-      }
+  "integrations": {
+    "number": "02",
+    "label": "We integrate with",
+    "indexLabel": "Platforms",
+    "meta": "11 platforms",
+    "platforms": [
+      "Dynamics 365",
+      "Salesforce",
+      "Odoo",
+      "AWS",
+      "Google Cloud",
+      "Firebase",
+      "ARCA",
+      "Mercado Pago",
+      "Stripe",
+      "WhatsApp Business API",
+      "Own APIs"
     ]
   },
   "services": {
-    "label": "OUR SERVICES",
-    "title": "Our focus: enterprise integrations",
-    "description": "We connect systems that don't talk to each other — ERPs, APIs, payment gateways and tax authorities. Around that focus, we also build product, design architecture and add the engineers your team needs.",
+    "number": "03",
+    "label": "Services",
+    "indexLabel": "Services",
+    "meta": "4 capabilities · 3 talent",
+    "title": "Two lines of work, one technical standard.",
+    "cta": "Let's talk about this",
+    "viewDetails": "View full page",
     "craft": {
       "name": "Craft",
-      "subtitle": "Specialty: enterprise integrations. We also deliver product and architecture end to end.",
+      "label": "Group A / Craft",
+      "subtitle": "Our specialty. Product and architecture end to end as well.",
       "services": [
         {
-          "title": "Integrations and Enterprise Systems",
-          "description": "We connect systems that don't talk to each other: ERPs, third-party APIs, payment gateways, tax authorities. If it has integration complexity, it's our terrain.",
+          "title": "Enterprise Integrations and Systems",
+          "description": "We connect what doesn't talk: ERPs, third-party APIs, payments, tax authorities.",
           "icon": "FileText"
         },
         {
-          "title": "Digital Product Development",
-          "description": "We build platforms, applications, and custom digital products — from an e-commerce with custom integrations to complex internal systems. We adapt to the stack and project context.",
+          "title": "Products from Scratch (Greenfield)",
+          "description": "Platforms, apps and internal systems built to fit, from an idea that is not closed yet.",
           "icon": "Code"
         },
         {
           "title": "Architecture and Distributed Systems",
-          "description": "We design architectures that scale: microservices, cloud-native, monolith migrations. Especially useful when the current system is becoming a bottleneck.",
+          "description": "Microservices, cloud-native on AWS, Google Cloud or Firebase. And monolith migrations.",
           "icon": "Cloud"
         },
         {
           "title": "Applied AI",
-          "description": "We incorporate artificial intelligence where it makes real sense: process automation, data analysis, internal assistants, operational optimization, with concrete results.",
+          "description": "Automation, data analysis and internal assistants where there's a concrete result.",
           "icon": "BrainCircuit"
         }
       ]
     },
     "talent": {
       "name": "Talent",
-      "subtitle": "We are engineers hiring engineers. We know exactly what to look for and how to evaluate it.",
+      "label": "Group B / Talent",
+      "subtitle": "Engineers hiring engineers: we know what to look for and how to evaluate it.",
       "services": [
         {
           "title": "Technical Search and Selection",
-          "description": "We identify engineers who truly fit your team — technically and culturally. We evaluate ourselves because we know what it means to work in production with those profiles.",
+          "description": "We run the evaluation because we work in production with those profiles.",
           "icon": "Users"
         },
         {
-          "title": "AI-Powered Process",
-          "description": "We use artificial intelligence to accelerate the search, analyze profiles, and predict technical and cultural compatibility. We reach the right candidates faster without lowering the evaluation standard.",
+          "title": "AI-Assisted Process",
+          "description": "We speed up search and technical screening without lowering the evaluation bar.",
           "icon": "Sparkles"
         },
         {
           "title": "Onboarding and Integration",
-          "description": "We accompany the engineer's first months on your team. We follow up, resolve friction, and ensure the incorporation is successful.",
+          "description": "We support the first months and clear the friction of onboarding.",
           "icon": "UserCheck"
         }
       ]
     },
-    "viewDetails": "View full page",
     "detail": {
       "backToServices": "Back to services",
       "ctaTitle": "Interested in this service?",
-      "ctaDescription": "Tell us about your project and we'll put together a proposal tailored to it.",
-      "ctaButton": "Chat with us on WhatsApp"
+      "ctaDescription": "Tell us about your project and we'll put together a tailored proposal.",
+      "ctaButton": "Talk on WhatsApp"
     }
   },
+  "projects": {
+    "number": "04",
+    "label": "Projects",
+    "indexLabel": "Projects",
+    "title": "Greenfield projects.",
+    "intro": "Architecture, backend, frontend and release, with the same team that maintains it afterwards.",
+    "items": []
+  },
+  "diagnostic": {
+    "number": "05",
+    "label": "Integration diagnostic",
+    "indexLabel": "Diagnostic",
+    "meta": "Service / 2 weeks",
+    "title": "Integration diagnostic.",
+    "intro": "Before a line of code: what systems you have, how they talk today and where it breaks.",
+    "cta": "Request a diagnostic",
+    "note": "Reply within 24 h",
+    "rows": [
+      {
+        "label": "Scope",
+        "value": "Current integration map, data flows and single points of failure. Usually 4 to 8 systems."
+      },
+      {
+        "label": "Duration",
+        "value": "Two weeks from kickoff, with one discovery session per critical system."
+      },
+      {
+        "label": "Budget",
+        "value": "Fixed before we start. If you move on to implementation, it's deducted."
+      },
+      {
+        "label": "Deliverable",
+        "value": "Technical document and presentation: map, prioritized risks and a staged plan."
+      },
+      {
+        "label": "Testing",
+        "value": "Test cases per critical flow and acceptance criteria agreed in writing."
+      },
+      {
+        "label": "Maintenance plan",
+        "value": "Monitoring, alerts, API contract versioning and a documented handover."
+      }
+    ]
+  },
+  "process": {
+    "number": "06",
+    "label": "How we work",
+    "indexLabel": "Process",
+    "meta": "4 stages · sequential",
+    "title": "Four stages, one technical contact.",
+    "steps": [
+      {
+        "title": "Diagnostic",
+        "description": "We review how your current systems talk today."
+      },
+      {
+        "title": "Architecture",
+        "description": "We define the integration model, the flows and the failure points."
+      },
+      {
+        "title": "Implementation",
+        "description": "We develop, test and deploy in staging and production."
+      },
+      {
+        "title": "Support",
+        "description": "Initial monitoring and docs so your team can run it alone."
+      }
+    ]
+  },
+  "criterio": {
+    "number": "07",
+    "label": "Criteria",
+    "indexLabel": "Criteria",
+    "meta": "4 principles · 4 pillars",
+    "title": "Criteria that comes from running critical systems.",
+    "evidenceLabel": "Prior experience, not Tonk clients",
+    "companies": [],
+    "principles": [
+      "We ran critical systems in production.",
+      "From complex systems to new products.",
+      "Clear process and direct communication.",
+      "We find the right engineer for your project."
+    ],
+    "missionLabel": "Mission / Tonk Solutions",
+    "mission": "To be the engineering team our clients need: judgment to decide, experience to execute and the responsibility to finish.",
+    "pillars": [
+      {
+        "title": "Cloud Native",
+        "description": "Containers, observability and scale on AWS, Google Cloud or Firebase."
+      },
+      {
+        "title": "Core Banking",
+        "description": "Transactional, where there is no room for error."
+      },
+      {
+        "title": "Enterprise Integrations",
+        "description": "ERPs, tax authorities and payments speaking the same language."
+      },
+      {
+        "title": "Applied AI",
+        "description": "Automation with measurable results."
+      }
+    ]
+  },
   "team": {
-    "label": "OUR FOUNDING TEAM",
-    "title": "Senior engineers, real experience",
-    "description": "We come from working on some of the most demanding platforms in the region — BBVA, Santander, ICBC, Accenture, Endava — and decided to build something of our own. That gives us a key perspective: we know what it costs when a system fails in production.",
+    "number": "08",
+    "label": "Team",
+    "indexLabel": "Team",
+    "meta": "3 co-founders",
+    "title": "Tonk's founders run your project.",
+    "linkedinLabel": "LinkedIn",
+    "spokespersonLabel": "Spokesperson",
     "members": [
       {
         "name": "Matías Castillo",
-        "role": "Co-Founder · Financial Systems Lead",
-        "bio": "App Owner at BBVA, in charge of critical financial systems with millions of daily transactions. Understands what real technical responsibility means in environments where there's no margin for error.",
-        "linkedin": "https://www.linkedin.com/in/matias-agustin-castillo-98b332115/",
-        "avatarUrl": "/images/founders/agustin-castillo.jpeg"
+        "role": "Co-Founder · Financial Systems",
+        "founder": true,
+        "bio": "Prior work experience in financial systems. Not a Tonk client.",
+        "initials": "MC"
       },
       {
         "name": "Nicolás Gómez",
         "role": "Co-Founder · Core Banking",
-        "bio": "Background at Santander and ICBC developing and evolving core banking products and high-criticality transactional systems. Specialist in architectures that cannot fail.",
-        "linkedin": "https://www.linkedin.com/in/nicolas-gomez-467b26141/",
-        "avatarUrl": "/images/founders/nicolas-gomez.jpeg"
+        "founder": true,
+        "bio": "Prior work experience in core banking. Not a Tonk client.",
+        "initials": "NG"
       },
       {
         "name": "Rodrigo Hernandez",
-        "role": "Co-Founder · Platform Engineering",
-        "bio": "Experience building scalable cloud-native platforms. Reference in microservices architectures and distributed solutions.",
-        "linkedin": "https://www.linkedin.com/in/rodrigoenzohernandez/",
-        "avatarUrl": "/images/founders/rodrigo-hernandez.jpeg"
+        "role": "Co-Founder · Platform",
+        "founder": true,
+        "spokesperson": true,
+        "bio": "Scalable cloud-native platforms and distributed microservice architectures.",
+        "initials": "RH",
+        "linkedin": "https://www.linkedin.com/in/rodrigoenzohernandez/"
       }
     ]
   },
   "contact": {
-    "label": "CONTACT",
-    "title": "Do you have a project in mind?",
-    "description": "Whether you have something concrete to quote or are exploring options, tell us what it's about.",
-    "items": [
+    "number": "09",
+    "label": "Contact",
+    "indexLabel": "Contact",
+    "meta": "Buenos Aires · GMT−3",
+    "title": "Have a project in mind?",
+    "description": "Tell us what it's about, whether it's concrete or you're still exploring.",
+    "cta": "Message us on WhatsApp",
+    "rows": [
       {
-        "icon": "Mail",
         "label": "Email",
-        "value": "contact@tonksolutions.com.ar",
-        "href": "mailto:contact@tonksolutions.com.ar"
+        "value": "contact@tonksolutions.com.ar"
       },
       {
-        "icon": "Phone",
         "label": "WhatsApp",
-        "value": "+54 9 11 2390-8349",
-        "href": "https://wa.me/5491123908349"
+        "value": "+54 9 11 2390-8349"
       },
       {
-        "icon": "MapPin",
         "label": "Location",
         "value": "Buenos Aires, Argentina"
       }
     ]
   },
   "footer": {
-    "description": "We are a senior software engineering team with experience on the most demanding platforms in the region. We solve complex technical challenges with judgment, experience, and accountability.",
-    "contactLabel": "Contact",
-    "socialLabel": "Follow us",
-    "copyright": "© {year} Tonk Solutions. All rights reserved."
+    "tagline": "Senior software engineering. Enterprise integrations, no middlemen.",
+    "navLabel": "Navigation",
+    "serviceEnterprise": "Enterprise integrations",
+    "serviceGreenfield": "Greenfield products",
+    "location": "Buenos Aires, AR",
+    "copyright": "© {year} Tonk Solutions",
+    "legal": "All rights reserved"
   },
   "seo": {
-    "description": "We connect the critical systems of your operation: ERPs, APIs, payment gateways and tax authorities. Senior engineering, direct contact, no intermediaries.",
-    "titleDefault": "Tonk Solutions | Enterprise Integrations, No Intermediaries",
+    "description": "Senior software engineering consultancy in Buenos Aires. We integrate the systems your operation already runs and build products from scratch, with direct contact with the engineer.",
+    "titleDefault": "Tonk Solutions | Enterprise Integrations and Products from Scratch",
     "keywords": [
-      "software engineering consulting",
-      "custom software development",
-      "digital product development",
-      "systems architecture",
+      "software engineering consultancy",
       "enterprise integrations",
-      "ERP integrations",
-      "AFIP integrations",
-      "senior engineers",
-      "technical recruitment",
-      "IT recruiting",
-      "tech staffing",
+      "ARCA integrations",
+      "product development from scratch",
+      "greenfield software",
       "cloud-native architecture",
+      "AWS",
+      "Google Cloud",
+      "Firebase",
       "microservices",
       "applied AI",
-      "software consulting Argentina",
+      "senior engineers",
+      "technical hiring",
+      "software consultancy Argentina",
       "software engineering Buenos Aires"
     ],
-    "ogTitle": "Tonk Solutions | Enterprise Integrations",
-    "ogImageAlt": "Tonk Solutions — Complex enterprise integrations, no intermediaries",
-    "twitterTitle": "Tonk Solutions | Enterprise Integrations"
+    "ogTitle": "Tonk Solutions | Integrations and Products from Scratch",
+    "ogImageAlt": "Tonk Solutions — enterprise integrations and products from scratch",
+    "twitterTitle": "Tonk Solutions | Integrations and Products from Scratch"
   },
   "schema": {
-    "slogan": "Complex enterprise integrations, no intermediaries.",
+    "slogan": "Complex enterprise integrations, and products built from scratch.",
     "inLanguage": "en-US",
     "servicesListName": "Software Engineering Services",
-    "servicesListDescription": "Specialized software engineering consulting services for financial institutions, fintechs, and enterprise corporations."
+    "servicesListDescription": "Specialized software engineering consultancy services for financial institutions, fintechs and enterprise corporations."
+  },
+  "llms": {
+    "languageNote": "Bilingual site: this file uses Spanish, the default language. English version: {url}",
+    "intro": "Tonk Solutions is a boutique software engineering consultancy in Buenos Aires, Argentina (GMT−3): enterprise integrations and products built from scratch, working directly with the engineer who builds them. Founded in 2026.",
+    "foundersHeading": "Founding team",
+    "stackHeading": "Stack and platforms",
+    "cloudLabel": "Cloud",
+    "integrationsLabel": "We integrate with",
+    "servicesHeading": "Services",
+    "projectsHeading": "Projects",
+    "contactHeading": "Contact",
+    "linksHeading": "Links",
+    "emailLabel": "Email",
+    "whatsappLabel": "WhatsApp",
+    "locationLabel": "Location",
+    "cloud": [
+      "AWS",
+      "Google Cloud",
+      "Firebase"
+    ],
+    "homeEs": "Home in Spanish",
+    "homeEn": "Home in English",
+    "companyLinkedinLabel": "Company LinkedIn",
+    "mcp": {
+      "heading": "MCP",
+      "endpointLabel": "Endpoint",
+      "transportLabel": "Transport",
+      "transport": "Streamable HTTP",
+      "accessLabel": "Access",
+      "access": "Public read-only endpoint without authentication. Accepts POST only; GET and DELETE return 405.",
+      "toolsLabel": "Tools",
+      "tools": [
+        {
+          "name": "listar_servicios",
+          "line": "Lists the published services with slug, line (craft or talent), title, description and detail URL."
+        },
+        {
+          "name": "plataformas_soportadas",
+          "line": "Returns the published platforms Tonk Solutions integrates with and whether a queried platform appears in the list."
+        },
+        {
+          "name": "estimar_alcance",
+          "line": "Oriented, deterministic scope estimate from a description and the declared platforms."
+        }
+      ],
+      "note": "Responses point to the WhatsApp contact. They are neither a quote nor a timeline."
+    }
   },
   "landing": {
     "enterpriseIntegrations": {
       "meta": {
         "title": "Enterprise Integrations in LatAm",
-        "description": "Complex enterprise integrations for companies in Argentina and the region: ERPs, third-party APIs, payment gateways, and tax authorities."
+        "description": "Complex enterprise integrations for companies in Argentina and the region: ERPs, third-party APIs, payment gateways and tax authorities."
       },
       "hero": {
         "title": "We connect systems that don't talk to each other",
-        "description": "Complex enterprise integrations for companies in Argentina and the region. ERPs, third-party APIs, payment gateways, and tax authorities. You talk directly to the person who solves the problem.",
+        "description": "Complex enterprise integrations for companies in Argentina and the region. ERPs, third-party APIs, payment gateways and tax authorities. You talk directly to whoever solves the problem.",
         "cta": "Let's talk about your integration",
-        "whatsappText": "Hi, I'd like to talk about an integration between systems."
+        "whatsappText": "Hi, I'd like to talk about integrating systems."
       },
       "problem": {
         "title": "The problem",
         "intro": "Your company already has the systems, but they don't communicate.",
         "bullets": [
-          "The ERP doesn't sync with the ecommerce platform or the payment gateway.",
+          "The ERP doesn't sync with the ecommerce or the payment gateway.",
           "Every month, someone moves data by hand from one platform to another.",
           "Existing integrations break after an update and nobody knows why.",
-          "You need to connect with AFIP, DGI, or other tax authorities and can't find anyone to take it on."
+          "You need to connect with ARCA, DGI or other tax authorities and can't find anyone to own it."
         ],
-        "closing": "This creates errors, delays, and hidden costs that never show up in the IT budget."
+        "closing": "This produces errors, delays and hidden costs that never show up in the IT budget."
       },
       "whatWeDo": {
         "title": "What we do",
-        "intro": "We design and implement connections between your operation's critical systems, with a focus on stability and maintainability.",
+        "intro": "We design and implement connections between the critical systems of your operation, focused on stability and maintainability.",
         "items": [
           {
             "title": "ERPs and management systems",
-            "description": "We connect your core management system with the rest of the ecosystem."
+            "description": "We connect your central management with the rest of the ecosystem."
           },
           {
             "title": "Third-party APIs",
-            "description": "We integrate providers, logistics, marketing, and sales channels."
+            "description": "We integrate providers, logistics, marketing and sales channels."
           },
           {
             "title": "Payment gateways",
-            "description": "We unify collection and reconciliation flows."
+            "description": "We unify charge and reconciliation flows."
           },
           {
             "title": "Tax authorities",
-            "description": "Integration with AFIP, DGI, and regulatory bodies across the region."
+            "description": "Integration with ARCA, DGI and regional regulators."
           },
           {
             "title": "Migrations and synchronization",
-            "description": "Data transfers between platforms without losing consistency."
+            "description": "Data moves between platforms without losing consistency."
           }
         ]
       },
@@ -250,16 +422,16 @@
         "title": "Why work with us",
         "items": [
           {
-            "title": "Senior engineers, no intermediaries",
-            "description": "You talk directly to the person who designs and executes the integration. No account managers or approval layers that dilute the technical message."
+            "title": "Senior engineers, no middlemen",
+            "description": "You talk directly to the person who designs and executes the integration. No account managers or approval layers diluting the technical message."
           },
           {
             "title": "Real production experience",
-            "description": "Our team comes from operating critical systems at BBVA, Santander, Accenture, Endava, and Rootstrap."
+            "description": "Our team comes from running critical systems at BBVA, Santander, ICBC, Endava and Rootstrap."
           },
           {
             "title": "LatAm focus",
-            "description": "We know the particularities of the tax, banking, and logistics systems in Argentina and the region."
+            "description": "We know the specifics of tax, banking and logistics systems in Argentina and the region."
           },
           {
             "title": "Architecture before patches",
@@ -271,20 +443,20 @@
         "title": "How we work",
         "steps": [
           {
-            "title": "Assessment",
-            "description": "We review how your current systems communicate (or don't)."
+            "title": "Diagnostic",
+            "description": "We review how your current systems talk (or don't talk) to each other."
           },
           {
             "title": "Architecture",
-            "description": "We define the integration model, data flows, and failure points."
+            "description": "We define the integration model, the data flows and the failure points."
           },
           {
             "title": "Implementation",
-            "description": "We develop, test, and deploy the connection in staging and production environments."
+            "description": "We build, test and deploy the connection in staging and production environments."
           },
           {
             "title": "Support",
-            "description": "Initial monitoring and documentation so your team can operate autonomously."
+            "description": "Initial monitoring and documentation so your team can operate it autonomously."
           }
         ]
       },
@@ -303,9 +475,136 @@
       "cta": {
         "title": "Does your company need to integrate critical systems?",
         "description": "Tell us about your project and we'll put together a tailored proposal.",
-        "button": "Request an integration assessment",
-        "whatsappText": "Hi, I'd like to request an integration assessment."
+        "button": "Request an integration diagnostic",
+        "whatsappText": "Hi, I'd like to request an integration diagnostic."
+      }
+    },
+    "digitalProductDevelopment": {
+      "meta": {
+        "title": "Digital product from an open idea",
+        "description": "Digital product development for someone who has an idea and not a closed specification: who it is for, what is needed to start, how an MVP is bounded and how assumptions are tested."
+      },
+      "hero": {
+        "kicker": "Digital product development",
+        "title": "You have an idea and don't know how to carry it out",
+        "paragraphs": [
+          "This digital product development service is for someone who already has an idea and does not yet have a closed specification, a formed team or a plan to build it. The work starts by sorting out the problem. It does not start by demanding a document that does not exist yet.",
+          "You talk with the person who will build it. You do not need to arrive with finished screens, a chosen architecture or a closed scope. You do need to be able to discuss which problem you want to address, who the product would be for and which constraints you already know."
+        ],
+        "cta": "Let's talk about your idea",
+        "whatsappText": "Hi, I have a product idea and I want to talk about how to carry it out."
+      },
+      "audience": {
+        "title": "Who digital product development is for",
+        "paragraphs": [
+          "Tonk's digital product development is for people or teams who want their own platform, application or internal system. The starting point can be a new idea, an operational need or a process that today is handled with spreadsheets, messages or manual work.",
+          "It is also for someone who already tried to explain the idea and got stuck because every conversation asked for more definition than they had. In this service the definition is built by talking: with what is already known and with what is written down as still open."
+        ],
+        "items": [
+          {
+            "title": "Someone who holds the problem and can decide",
+            "text": "There needs to be a person who can describe the situation, choose what to cut when the first slice cannot hold everything and answer questions about use. They do not need to know how to write a technical specification."
+          },
+          {
+            "title": "Someone who will use the product",
+            "text": "You need to be able to name the people it is for, even in broad terms: an internal team, the customers of your own service or someone who solves the task another way today."
+          },
+          {
+            "title": "Someone who wants to build, not only describe",
+            "text": "The work of this service reaches a usable slice of the product. It is not a standalone report or a list of options with no build. If you only want an opinion without making the product, this is not the service."
+          }
+        ]
+      },
+      "minimum": {
+        "title": "What is enough to start, without a closed specification",
+        "paragraphs": [
+          "Digital product development does not ask for a closed specification before the conversation. Four pieces are enough, and any of them can arrive incomplete. What is not defined is written down as open and worked on later. It is not filled in with an assumption presented as a fact.",
+          "If one piece is missing, the conversation can still start. The first result of that conversation is a written note of what was understood and what is still undefined."
+        ],
+        "items": [
+          {
+            "title": "The problem",
+            "text": "What hurts today, when it shows up and what people do to get by. A concrete description is enough. An exhaustive inventory of features is not a requirement to start."
+          },
+          {
+            "title": "The people it is for",
+            "text": "Who would use the product and in what situation. If there are several profiles, it is enough to name the first one that matters and to say that the others are not defined yet."
+          },
+          {
+            "title": "The idea or the goal",
+            "text": "What you imagine existing, even as a draft. It can be a flow, a sentence or the story of a day of use. It does not have to be a design or a list of screens."
+          },
+          {
+            "title": "The known constraints",
+            "text": "Data that cannot be moved, tools that must stay, languages, people who are available or a limit that already exists. If there is no known constraint yet, saying so is also valid information."
+          }
+        ]
+      },
+      "scope": {
+        "title": "How scope and the MVP are bounded",
+        "paragraphs": [
+          "In digital product development the scope is not closed on the first day. It is bounded once the problem can be told and it is possible to say what goes into a first slice and what stays out. That first slice is the MVP: the minimum that lets someone use the product to look at an assumption, not the complete version of the idea.",
+          "Cutting is part of the work. If the idea includes several profiles, several screens or connections to other systems, the shortest path that still shows whether the problem is well understood is the one that gets chosen. What stays out does not disappear: it is named so it does not slip into the first slice without a decision.",
+          "The MVP boundary is an agreement from that conversation. This page does not decide in advance how many features fit, and it does not promise that the first slice will cover the whole idea."
+        ]
+      },
+      "validation": {
+        "title": "How assumption testing is set up",
+        "paragraphs": [
+          "Validation, in this digital product development service, is a reading of assumptions. Each important assumption is written so it can be looked at later: what we believe happens, what we would observe if that were true and what observation would make us change our mind.",
+          "That reading is done with the slice that was built. It is not a promise that the product will work in the market, that it will gain users or that it will hit a number. Those consequences cannot be assured before anyone looks.",
+          "What can be observed depends on what the slice includes. That is why the MVP and the validation are defined together. The service does not claim you will learn something the slice cannot show. If an assumption cannot be checked with what was agreed, that is said before it is built."
+        ]
+      },
+      "stages": {
+        "title": "Development stages and what is agreed in each one",
+        "intro": "These stages describe the order in which a digital product is defined and built while the idea is still open. The deliverable of each stage is what the parties seek to agree, not a commitment this page has already closed. There is no timeline, price or standard contract here.",
+        "steps": [
+          {
+            "title": "Sort out the problem",
+            "text": "The problem, the people who live with it, the idea and the known constraints are discussed. The deliverable the parties seek to agree is a shared account: what was understood and what is still open. It is not a closed specification or a complete build plan."
+          },
+          {
+            "title": "Bound the first slice",
+            "text": "The conversation decides what goes into the MVP, what stays out and which assumptions that slice can check. The deliverable the parties seek to agree is that boundary, written so the build can proceed without scope being added along the way."
+          },
+          {
+            "title": "Build the agreed slice",
+            "text": "What stayed inside that boundary is developed, up to an increment that can be used to look at the problem. The deliverable the parties seek to agree is that usable increment, not the complete system the original idea described."
+          },
+          {
+            "title": "Read what could be observed",
+            "text": "With the usable slice, the assumptions are revisited. The deliverable the parties seek to agree is a reading: what could be seen and which decision stays open, whether to continue, adjust the slice or stop. It is not a guaranteed business result."
+          }
+        ]
+      },
+      "limits": {
+        "title": "Limits of the service and later support",
+        "paragraphs": [
+          "Digital product development covers the shared definition and the build of the first slice that was agreed. Starting the conversation does not, by itself, include the complete product, connections to other systems that were left outside the slice, or continuous operation of the system.",
+          "Later support is not confirmed as an included part of this service. If, after the first slice, help is needed to adjust, operate or extend it, that is discussed as a separate agreement: what it covers and through which channel. Until that agreement exists, support is not described as included and no conditions, timelines or prices are set.",
+          "Commercial results, a launch date and a guarantee that the idea is viable are not promised either. Viability is what the validation tries to look at, and the reading can conclude that it is better not to continue."
+        ]
+      },
+      "cta": {
+        "title": "The next step is to talk about the idea",
+        "paragraphs": [
+          "If you have an idea and do not know how to carry it out, the next step is a conversation, not a specification. Write to us on the WhatsApp Tonk already uses for contact. Tell us the problem, who the product would be for and which constraints you already know. That is enough to start sorting out the first slice.",
+          "You do not need to attach a closed document. If something is still undefined, say so: in this conversation what is open is information too."
+        ],
+        "button": "Write about your product idea",
+        "whatsappText": "Hi, I want to talk about a digital product idea and how to bound a first slice."
       }
     }
+  },
+  "a11y": {
+    "homeLink": "Tonk Solutions, home",
+    "homeLinkFooter": "Tonk Solutions, back to top",
+    "primaryNav": "Main",
+    "language": "Language",
+    "sideIndex": "Section index",
+    "sectionPrefix": "Section ",
+    "heroMeta": "Practice facts",
+    "newTabHint": "opens in a new tab"
   }
 }
