@@ -43,8 +43,8 @@ next-env.d.ts
 # gentle-ai skill registry cache
 .atl/
 
-# playwright
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
